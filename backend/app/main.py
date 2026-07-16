@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Any
+from uuid import uuid4
 
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db import get_session, init_db
+from app.agents.reactive.graph import build_reactive_graph
 from app.graph import get_agent
 from app.market_data.router import router as market_data_router
 from app.portfolio_service import (
@@ -224,6 +227,84 @@ async def chat(
 ) -> StreamingResponse:
     return StreamingResponse(
         stream_chat_events(request, session),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+# ── Reactive graph endpoint ────────────────────────────────────────────────────
+
+
+async def _stream_reactive_events(
+    request: ChatRequest,
+    session: AsyncSession,
+) -> AsyncIterator[str]:
+    yield sse(
+        "run_start",
+        {
+            "stage": "reactive",
+            "user_id": settings.default_user_id,
+            "timestamp": utc_now(),
+        },
+    )
+
+    try:
+        portfolio_context = await _build_portfolio_context(session)
+        graph = build_reactive_graph()
+        state = {
+            "session_id": str(uuid4()),
+            "graph_run_id": str(uuid4()),
+            "user_query": request.message,
+            "portfolio_context": portfolio_context,
+        }
+        result = await asyncio.to_thread(graph.invoke, state)
+    except Exception as exc:
+        yield sse("error", {"message": f"Reactive graph failed: {exc!s}"})
+        return
+
+    intent = result.get("intent", "generic")
+    relevant_tickers = result.get("relevant_tickers", [])
+    evidence_pack = result.get("evidence_pack", [])
+    final_response = result.get("final_response", {})
+
+    yield sse(
+        "intent",
+        {
+            "intent": intent,
+            "relevant_tickers": relevant_tickers,
+        },
+    )
+
+    yield sse(
+        "evidence_ready",
+        {
+            "evidence_count": len(evidence_pack),
+            "ids": [e.get("evidence_id", "") for e in evidence_pack] if isinstance(evidence_pack, list) else [],
+        },
+    )
+
+    yield sse("final_response", final_response)
+
+    yield sse(
+        "final",
+        {
+            "model": settings.groq_model or "unknown",
+            "timestamp": utc_now(),
+        },
+    )
+
+
+@app.post("/chat/reactive")
+async def chat_reactive(
+    request: ChatRequest,
+    session: AsyncSession = Depends(get_session),
+) -> StreamingResponse:
+    return StreamingResponse(
+        _stream_reactive_events(request, session),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",

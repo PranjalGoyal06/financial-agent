@@ -71,15 +71,305 @@ function formatToolOutput(raw: string): string {
   }
 }
 
+// ── Reactive card types ────────────────────────────────────────────────────────
+
+type ConfidenceTier = "high" | "medium" | "low" | "insufficient";
+
+type RecommendationCardPayload = {
+  action: "buy" | "hold" | "sell" | "reduce" | "watch" | "insufficient_data";
+  confidence_tier: ConfidenceTier;
+  rationale: string;
+  bear_case: string;
+  no_action_case: string;
+  key_risks: string[];
+  horizon: string;
+  evidence_ids: string[];
+  data_quality: string;
+};
+
+type PortfolioAnalysisCardPayload = {
+  summary: string;
+  key_metrics: Record<string, unknown>;
+  strengths: string[];
+  weaknesses: string[];
+  concentration_flags: string[];
+  evidence_ids: string[];
+};
+
+type ComparisonCardPayload = {
+  tickers: string[];
+  metrics: Record<string, unknown>;
+  summary: string;
+  risk_notes: string[];
+  evidence_ids: string[];
+};
+
+type FinalResponse = {
+  response_type: "recommendation" | "portfolio_analysis" | "comparison" | "data_request" | "generic";
+  bubble_text: string;
+  card_payload: RecommendationCardPayload | PortfolioAnalysisCardPayload | ComparisonCardPayload | null;
+  confidence_tier: ConfidenceTier;
+  evidence_ids: string[];
+  advisory_only: boolean;
+  graph_run_id: string;
+};
+
+// ── Action badge helpers ───────────────────────────────────────────────────────
+
+function actionClass(action: string): string {
+  const a = action.toLowerCase();
+  if (a === "buy") return "rc-action--buy";
+  if (a === "sell" || a === "reduce") return "rc-action--sell";
+  if (a === "hold") return "rc-action--hold";
+  if (a === "watch") return "rc-action--watch";
+  return "rc-action--insufficient";
+}
+
+function confidenceClass(tier: string): string {
+  if (tier === "high") return "rc-badge--high";
+  if (tier === "medium") return "rc-badge--medium";
+  return "rc-badge--low";
+}
+
+// ── Evidence chip list ─────────────────────────────────────────────────────────
+
+function EvidenceChips({ ids }: { ids: string[] }) {
+  if (!ids.length) return null;
+  return (
+    <div className="rc-evidence">
+      <span className="rc-evidence__label">Evidence</span>
+      <div className="rc-evidence__chips">
+        {ids.map((id) => (
+          <span key={id} className="rc-evidence__chip">{id}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Recommendation card ────────────────────────────────────────────────────────
+
+function RecommendationCard({ payload }: { payload: RecommendationCardPayload }) {
+  return (
+    <article className="rc-card rc-card--recommendation">
+      <header className="rc-card__header">
+        <div className="rc-card__meta">
+          <span className="rc-card__eyebrow">Advisory · Recommendation</span>
+          <span className={`rc-action ${actionClass(payload.action)}`}>
+            {payload.action.toUpperCase()}
+          </span>
+        </div>
+        <div className="rc-card__badges">
+          <span className={`rc-badge ${confidenceClass(payload.confidence_tier)}`}>
+            Confidence: {payload.confidence_tier.toUpperCase()}
+          </span>
+          {payload.data_quality && (
+            <span className="rc-badge rc-badge--neutral">
+              Data: {payload.data_quality.toUpperCase()}
+            </span>
+          )}
+        </div>
+      </header>
+
+      <p className="rc-card__rationale">{payload.rationale}</p>
+
+      <div className="rc-card__grid">
+        <section className="rc-card__cell rc-card__cell--risk">
+          <h4>Bear Case</h4>
+          <p>{payload.bear_case}</p>
+        </section>
+        <section className="rc-card__cell">
+          <h4>No-Action Case</h4>
+          <p>{payload.no_action_case}</p>
+        </section>
+      </div>
+
+      {payload.key_risks.length > 0 && (
+        <section className="rc-card__section">
+          <h4>Key Risks</h4>
+          <ul>
+            {payload.key_risks.map((r) => <li key={r}>{r}</li>)}
+          </ul>
+        </section>
+      )}
+
+      {payload.horizon && (
+        <p className="rc-card__horizon">Horizon: {payload.horizon}</p>
+      )}
+
+      <EvidenceChips ids={payload.evidence_ids} />
+
+      <p className="rc-card__advisory">Advisory only · PAISA does not execute trades</p>
+    </article>
+  );
+}
+
+// ── Portfolio analysis card ────────────────────────────────────────────────────
+
+function PortfolioAnalysisCard({ payload }: { payload: PortfolioAnalysisCardPayload }) {
+  const metrics = payload.key_metrics ?? {};
+  const metricEntries = Object.entries(metrics);
+
+  return (
+    <article className="rc-card rc-card--analysis">
+      <header className="rc-card__header">
+        <span className="rc-card__eyebrow">Portfolio Analysis</span>
+      </header>
+
+      <p className="rc-card__rationale">{payload.summary}</p>
+
+      {metricEntries.length > 0 && (
+        <div className="rc-metrics">
+          {metricEntries.map(([k, v]) => (
+            <div key={k} className="rc-metrics__item">
+              <span className="rc-metrics__label">{k.replace(/_/g, " ")}</span>
+              <span className="rc-metrics__value">{String(v)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="rc-card__grid">
+        {payload.strengths.length > 0 && (
+          <section className="rc-card__cell rc-card__cell--positive">
+            <h4>Strengths</h4>
+            <ul>{payload.strengths.map((s) => <li key={s}>{s}</li>)}</ul>
+          </section>
+        )}
+        {payload.weaknesses.length > 0 && (
+          <section className="rc-card__cell rc-card__cell--risk">
+            <h4>Weaknesses</h4>
+            <ul>{payload.weaknesses.map((w) => <li key={w}>{w}</li>)}</ul>
+          </section>
+        )}
+      </div>
+
+      {payload.concentration_flags.length > 0 && (
+        <section className="rc-card__section rc-card__section--alert">
+          <h4>⚠ Concentration Flags</h4>
+          <ul>{payload.concentration_flags.map((f) => <li key={f}>{f}</li>)}</ul>
+        </section>
+      )}
+
+      <EvidenceChips ids={payload.evidence_ids} />
+    </article>
+  );
+}
+
+// ── Comparison card ────────────────────────────────────────────────────────────
+
+function ComparisonCard({ payload }: { payload: ComparisonCardPayload }) {
+  const metrics = payload.metrics ?? {};
+
+  return (
+    <article className="rc-card rc-card--comparison">
+      <header className="rc-card__header">
+        <span className="rc-card__eyebrow">Comparison</span>
+        <div className="rc-tickers">
+          {payload.tickers.map((t) => (
+            <span key={t} className="ticker-badge">{t}</span>
+          ))}
+        </div>
+      </header>
+
+      <p className="rc-card__rationale">{payload.summary}</p>
+
+      {Object.keys(metrics).length > 0 && (
+        <div className="rc-comparison-table">
+          {Object.entries(metrics).map(([ticker, vals]) => {
+            const entries = Object.entries(vals as Record<string, unknown>);
+            return (
+              <div key={ticker} className="rc-comparison-table__col">
+                <div className="rc-comparison-table__ticker">
+                  <span className="ticker-badge">{ticker}</span>
+                </div>
+                {entries.map(([k, v]) => (
+                  <div key={k} className="rc-comparison-table__row">
+                    <span className="rc-comparison-table__key">{k.replace(/_/g, " ")}</span>
+                    <span className="rc-comparison-table__val">{String(v)}</span>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {payload.risk_notes.length > 0 && (
+        <section className="rc-card__section">
+          <h4>Risk Notes</h4>
+          <ul>{payload.risk_notes.map((r) => <li key={r}>{r}</li>)}</ul>
+        </section>
+      )}
+
+      <EvidenceChips ids={payload.evidence_ids} />
+    </article>
+  );
+}
+
+// ── Reactive response renderer ─────────────────────────────────────────────────
+
+function ReactiveResponseRenderer({ response }: { response: FinalResponse }) {
+  const { response_type, bubble_text, card_payload, confidence_tier, evidence_ids } = response;
+
+  // Pipeline status pill
+  const pill = (
+    <div className="rc-pipeline-row">
+      <span className="rc-pipeline__intent">{response_type.replace(/_/g, " ")}</span>
+      {evidence_ids.length > 0 && (
+        <span className="rc-pipeline__evidence">{evidence_ids.length} evidence items</span>
+      )}
+    </div>
+  );
+
+  if (response_type === "recommendation" && card_payload) {
+    return (
+      <div className="rc-response">
+        {pill}
+        <RecommendationCard payload={card_payload as RecommendationCardPayload} />
+      </div>
+    );
+  }
+
+  if (response_type === "portfolio_analysis" && card_payload) {
+    return (
+      <div className="rc-response">
+        {pill}
+        <PortfolioAnalysisCard payload={card_payload as PortfolioAnalysisCardPayload} />
+      </div>
+    );
+  }
+
+  if (response_type === "comparison" && card_payload) {
+    return (
+      <div className="rc-response">
+        {pill}
+        <ComparisonCard payload={card_payload as ComparisonCardPayload} />
+      </div>
+    );
+  }
+
+  // data_request and generic: plain bubble with optional evidence chips
+  return (
+    <div className="rc-response">
+      {pill}
+      <div className="bubble bubble--assistant">
+        <Markdown content={bubble_text} />
+        {evidence_ids.length > 0 && <EvidenceChips ids={evidence_ids} />}
+      </div>
+    </div>
+  );
+}
+
 // ── Types ──────────────────────────────────────────────────────────────────────
 
 type TextBlock = { type: "text"; text: string };
-type ContentBlock = TextBlock | ToolCallBlock;
+type ReactiveBlock = { type: "reactive"; response: FinalResponse };
+type ContentBlock = TextBlock | ToolCallBlock | ReactiveBlock;
 
 type Message = {
   id: number;
   role: "user" | "assistant" | "system" | "error";
-  // user/system/error use plain content string; assistant uses blocks
   content?: string;
   blocks?: ContentBlock[];
 };
@@ -90,7 +380,11 @@ type StreamEvent =
   | { event: "error"; data: { message: string } }
   | { event: "tool_call"; data: { name: string; status: string; summary: string; input: Record<string, unknown> } }
   | { event: "tool_result"; data: { name: string; status: "done" | "failed"; summary: string; output?: string } }
-  | { event: "final"; data: { model: string; timestamp: string } };
+  | { event: "final"; data: { model: string; timestamp: string } }
+  // reactive graph events
+  | { event: "intent"; data: { intent: string; relevant_tickers: string[] } }
+  | { event: "evidence_ready"; data: { evidence_count: number; ids: string[] } }
+  | { event: "final_response"; data: FinalResponse };
 
 type Holding = {
   id: string;
@@ -189,13 +483,12 @@ function AssistantBlocks({
 }) {
   return (
     <div className={`assistant-turn${isStreaming ? " assistant-turn--streaming" : ""}`}>
-      {blocks.map((block, i) =>
-        block.type === "text" ? (
-          <Markdown key={i} content={block.text} />
-        ) : (
-          <ToolCallCard key={i} block={block} />
-        )
-      )}
+      {blocks.map((block, i) => {
+        if (block.type === "text") return <Markdown key={i} content={block.text} />;
+        if (block.type === "tool_call") return <ToolCallCard key={i} block={block} />;
+        if (block.type === "reactive") return <ReactiveResponseRenderer key={i} response={block.response} />;
+        return null;
+      })}
     </div>
   );
 }
@@ -219,6 +512,7 @@ export function App() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadErrors, setUploadErrors] = useState<PortfolioUploadError[]>([]);
   const [isUploading, setIsUploading] = useState(false);
+  const [useReactive, setUseReactive] = useState(true);
   const nextId = useRef(2);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -318,7 +612,140 @@ export function App() {
     }
   }
 
-  // ── Chat stream ───────────────────────────────────────────────────────────────
+  // ── Reactive chat stream ──────────────────────────────────────────────────────
+
+  async function sendReactiveMessage(message: string) {
+    const response = await fetch("/chat/reactive", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify({ message }),
+    });
+
+    if (!response.ok || !response.body) {
+      throw new Error(`Reactive chat failed (${response.status})`);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let blocks: ContentBlock[] = [];
+    let hasError = false;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
+      const rawEvents = buffer.split("\n\n");
+      buffer = rawEvents.pop() ?? "";
+
+      for (const rawEvent of rawEvents) {
+        const parsed = parseSseEvent(rawEvent);
+        if (!parsed) continue;
+
+        if (parsed.event === "run_start") {
+          setStatus("Classifying intent…");
+        }
+
+        if (parsed.event === "intent") {
+          const { intent, relevant_tickers } = parsed.data;
+          const tickerStr = relevant_tickers.length > 0 ? ` · ${relevant_tickers.join(", ")}` : "";
+          setStatus(`${intent.replace(/_/g, " ")}${tickerStr}`);
+        }
+
+        if (parsed.event === "evidence_ready") {
+          setStatus(`Fetching evidence · ${parsed.data.evidence_count} items…`);
+        }
+
+        if (parsed.event === "final_response") {
+          blocks = [...blocks, { type: "reactive", response: parsed.data }];
+          setDraftBlocks([...blocks]);
+          setStatus(`Done · ${parsed.data.response_type.replace(/_/g, " ")}`);
+        }
+
+        if (parsed.event === "error") {
+          setMessages((cur) => [
+            ...cur,
+            { id: nextId.current++, role: "error", content: parsed.data.message },
+          ]);
+          setDraftBlocks([]);
+          setStatus("Stream failed");
+          hasError = true;
+          break;
+        }
+
+        if (parsed.event === "final") {
+          setStatus(`Done · ${parsed.data.model ?? "groq"}`);
+        }
+      }
+
+      if (done || hasError) break;
+    }
+
+    return { blocks, hasError };
+  }
+
+  // ── Legacy ReAct chat stream ──────────────────────────────────────────────────
+
+  async function sendLegacyMessage(message: string) {
+    const response = await fetch("/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify({ message }),
+    });
+
+    if (!response.ok || !response.body) {
+      throw new Error(`Chat request failed (${response.status})`);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let blocks: ContentBlock[] = [];
+    let hasError = false;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
+      const rawEvents = buffer.split("\n\n");
+      buffer = rawEvents.pop() ?? "";
+
+      for (const rawEvent of rawEvents) {
+        const parsed = parseSseEvent(rawEvent);
+        if (!parsed) continue;
+
+        if (parsed.event === "run_start") setStatus("Thinking…");
+        if (parsed.event === "token") {
+          blocks = appendToken(blocks, parsed.data.token);
+          setDraftBlocks([...blocks]);
+        }
+        if (parsed.event === "tool_call") {
+          blocks = pushToolCall(blocks, parsed.data.name, parsed.data.input ?? {});
+          setDraftBlocks([...blocks]);
+          setStatus(`Calling ${parsed.data.name.replace(/_tool$/, "")}…`);
+        }
+        if (parsed.event === "tool_result") {
+          const outputStr = parsed.data.output ?? parsed.data.summary ?? "";
+          blocks = resolveToolResult(blocks, parsed.data.name, parsed.data.summary, outputStr, parsed.data.status);
+          setDraftBlocks([...blocks]);
+        }
+        if (parsed.event === "error") {
+          setMessages((cur) => [...cur, { id: nextId.current++, role: "error", content: parsed.data.message }]);
+          setDraftBlocks([]);
+          setStatus("Stream failed");
+          hasError = true;
+          break;
+        }
+        if (parsed.event === "final") {
+          setStatus(`Completed · ${parsed.data.model}`);
+        }
+      }
+
+      if (done || hasError) break;
+    }
+
+    return { blocks, hasError };
+  }
+
+  // ── Send dispatcher ───────────────────────────────────────────────────────────
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -335,80 +762,12 @@ export function App() {
     }
     setDraftBlocks([]);
     setIsStreaming(true);
-    setStatus("Thinking…");
+    setStatus(useReactive ? "Classifying intent…" : "Thinking…");
 
     try {
-      const response = await fetch("/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-        body: JSON.stringify({ message }),
-      });
-
-      if (!response.ok || !response.body) {
-        throw new Error(`Chat request failed (${response.status})`);
-      }
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let blocks: ContentBlock[] = [];
-      let hasError = false;
-
-      while (true) {
-        const { value, done } = await reader.read();
-        buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
-        const rawEvents = buffer.split("\n\n");
-        buffer = rawEvents.pop() ?? "";
-
-        for (const rawEvent of rawEvents) {
-          const parsed = parseSseEvent(rawEvent);
-          if (!parsed) continue;
-
-          if (parsed.event === "run_start") {
-            setStatus("Thinking…");
-          }
-
-          if (parsed.event === "token") {
-            blocks = appendToken(blocks, parsed.data.token);
-            setDraftBlocks([...blocks]);
-          }
-
-          if (parsed.event === "tool_call") {
-            blocks = pushToolCall(blocks, parsed.data.name, parsed.data.input ?? {});
-            setDraftBlocks([...blocks]);
-            setStatus(`Calling ${parsed.data.name.replace(/_tool$/, "")}…`);
-          }
-
-          if (parsed.event === "tool_result") {
-            const outputStr = parsed.data.output ?? parsed.data.summary ?? "";
-            blocks = resolveToolResult(
-              blocks,
-              parsed.data.name,
-              parsed.data.summary,
-              outputStr,
-              parsed.data.status
-            );
-            setDraftBlocks([...blocks]);
-          }
-
-          if (parsed.event === "error") {
-            setMessages((cur) => [
-              ...cur,
-              { id: nextId.current++, role: "error", content: parsed.data.message },
-            ]);
-            setDraftBlocks([]);
-            setStatus("Stream failed");
-            hasError = true;
-            break;
-          }
-
-          if (parsed.event === "final") {
-            setStatus(`Completed · ${parsed.data.model}`);
-          }
-        }
-
-        if (done || hasError) break;
-      }
+      const { blocks, hasError } = useReactive
+        ? await sendReactiveMessage(message)
+        : await sendLegacyMessage(message);
 
       if (blocks.length > 0 && !hasError) {
         setMessages((cur) => [
@@ -499,6 +858,29 @@ export function App() {
           ) : (
             <div className="empty-holdings">No holdings · upload a CSV</div>
           )}
+        </div>
+
+        {/* ── Mode toggle ── */}
+        <div className="mode-toggle">
+          <label className="mode-toggle__label">
+            <input
+              type="checkbox"
+              checked={useReactive}
+              onChange={(e) => setUseReactive(e.target.checked)}
+              className="mode-toggle__checkbox"
+            />
+            <span className="mode-toggle__track">
+              <span className="mode-toggle__thumb" />
+            </span>
+            <span className="mode-toggle__text">
+              {useReactive ? "Reasoning mode" : "ReAct mode"}
+            </span>
+          </label>
+          <p className="mode-toggle__hint">
+            {useReactive
+              ? "Structured cards with cited evidence"
+              : "Legacy streaming agent"}
+          </p>
         </div>
       </aside>
 
