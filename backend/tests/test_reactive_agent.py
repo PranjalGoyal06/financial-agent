@@ -25,10 +25,76 @@ from fastapi.testclient import TestClient
 
 @pytest.fixture(autouse=True)
 def clear_reactive_repositories() -> None:
+    from app.config import settings
     DEFAULT_HOLDINGS_REPOSITORY.clear()
     DEFAULT_AUDIT_REPOSITORY.clear()
     DEFAULT_RECOMMENDATIONS_REPOSITORY.clear()
     DEFAULT_CHAT_REPOSITORY.clear()
+    settings.chat_orchestration = "reactive_graph"
+
+
+@pytest.fixture(autouse=True)
+def mock_llm_calls(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.agents.reactive.schemas import RetrievalPlan, LLMOutput
+    from app.agents.reactive import nodes
+
+    def mock_structured(prompt, schema, user_query):
+        q = user_query.lower()
+        if schema == RetrievalPlan:
+            if "beta" in q:
+                return RetrievalPlan(
+                    intent="general_question",
+                    relevant_tickers=[],
+                    reason_for_retrieval="Deterministic mock plan",
+                )
+            elif "infy" in q:
+                return RetrievalPlan(
+                    intent="recommendation",
+                    relevant_tickers=["INFY.NS"],
+                    reason_for_retrieval="Deterministic mock plan",
+                )
+            elif "risk" in q:
+                return RetrievalPlan(
+                    intent="risk_analysis",
+                    relevant_tickers=[],
+                    reason_for_retrieval="Deterministic mock plan",
+                )
+            return RetrievalPlan(
+                intent="general_question",
+                relevant_tickers=[],
+                reason_for_retrieval="Deterministic mock plan",
+            )
+        elif schema == LLMOutput:
+            if "beta" in q:
+                return LLMOutput(
+                    response_type="plain_chat",
+                    bubble_text="Beta is a measure of the volatility, or systematic risk, of an asset or a portfolio in relation to the overall market.",
+                    card_payload=None,
+                    evidence_ids_used=[],
+                    confidence_tier="medium",
+                )
+            elif "risk" in q:
+                return LLMOutput(
+                    response_type="portfolio_snapshot",
+                    bubble_text="Mock portfolio snapshot text",
+                    card_payload={"total_holdings": 1, "priced_holdings": 1},
+                    evidence_ids_used=[],
+                    confidence_tier="medium",
+                )
+            return LLMOutput(
+                response_type="plain_chat",
+                bubble_text="Mock plain chat answer",
+                card_payload=None,
+                evidence_ids_used=[],
+                confidence_tier="medium",
+            )
+        return None
+
+    def mock_text(prompt, user_query):
+        return "Mock text response"
+
+    monkeypatch.setattr(nodes, "_invoke_groq_structured", mock_structured)
+    monkeypatch.setattr(nodes, "_invoke_groq_text", mock_text)
 
 
 @pytest.fixture()

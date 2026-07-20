@@ -113,7 +113,11 @@ class ChatRepository:
             return
         try:
             payload = json.loads(self._storage_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        except (OSError, json.JSONDecodeError) as exc:
+            import logging
+            logging.getLogger(__name__).error(
+                f"Failed to load chat history from {self._storage_path}: {exc}"
+            )
             return
 
         sessions = payload.get("sessions", [])

@@ -318,24 +318,32 @@ def _heuristic_plan(query: str) -> RetrievalPlan:
     )
 
 
+class LLMClientError(Exception):
+    """Raised when an LLM client fails or is unconfigured."""
+
+
 def _invoke_groq_structured(
     prompt: str, schema: type[Any], user_query: str
-) -> Any | None:
+) -> Any:
     if not os.environ.get("GROQ_API_KEY") or not os.environ.get("GROQ_MODEL"):
-        return None
+        raise LLMClientError(
+            "GROQ_API_KEY and GROQ_MODEL environment variables must be set."
+        )
     try:
         from langchain_groq import ChatGroq
 
         llm = ChatGroq(model=os.environ["GROQ_MODEL"], temperature=0)
         structured = llm.with_structured_output(schema)
         return structured.invoke([("system", prompt), ("human", user_query)])
-    except Exception:
-        return None
+    except Exception as exc:
+        raise LLMClientError(f"Structured LLM invocation failed: {exc}") from exc
 
 
-def _invoke_groq_text(prompt: str, user_query: str) -> str | None:
+def _invoke_groq_text(prompt: str, user_query: str) -> str:
     if not os.environ.get("GROQ_API_KEY") or not os.environ.get("GROQ_MODEL"):
-        return None
+        raise LLMClientError(
+            "GROQ_API_KEY and GROQ_MODEL environment variables must be set."
+        )
     try:
         from langchain_groq import ChatGroq
 
@@ -343,8 +351,8 @@ def _invoke_groq_text(prompt: str, user_query: str) -> str | None:
         return _coerce_llm_content(
             llm.invoke([("system", prompt), ("human", user_query)])
         )
-    except Exception:
-        return None
+    except Exception as exc:
+        raise LLMClientError(f"Text LLM invocation failed: {exc}") from exc
 
 
 def _evidence_id(source_type: str, ticker_or_scope: str | None) -> str:

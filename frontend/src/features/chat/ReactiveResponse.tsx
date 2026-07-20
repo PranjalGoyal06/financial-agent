@@ -217,6 +217,17 @@ export function ReactiveResponse({ message }: ReactiveResponseProps) {
     return <ChatResponseCard response={normaliseChatResponse(message)} />;
   }
 
+  if (response.response_type === "error") {
+    return (
+      <div className="chat-message__stack">
+        <div className="chat-message__bubble chat-message__bubble--error">
+          {response.bubble_text}
+        </div>
+        <ToolTrace toolCalls={toolCalls} />
+      </div>
+    );
+  }
+
   if (response.response_type === "plain_chat" || !response.card_payload) {
     return (
       <div className="chat-message__stack">

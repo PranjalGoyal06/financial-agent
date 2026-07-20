@@ -340,6 +340,30 @@ async def _message_event_stream(
             },
         )
     except Exception as exc:  # noqa: BLE001
+        error_msg = f"Error: {exc}"
+        fallback = FinalResponse(
+            response_type="error",
+            bubble_text=error_msg,
+            card_payload={"message": error_msg, "recoverable": True},
+            confidence_tier="insufficient",
+            data_quality="critical_failure",
+            retrieval_disclosure={},
+            evidence_ids=[],
+            assumptions=[],
+            principle_conflicts=[],
+            graph_run_id=graph_run_id,
+        )
+        _append_message(
+            session_id=session.session_id,
+            role="assistant",
+            content=error_msg,
+            graph_run_id=graph_run_id,
+            metadata={
+                "response": fallback.model_dump(mode="json"),
+                "validation_errors": [str(exc)],
+                "reasoning_trace": [],
+            },
+        )
         yield _sse(
             "error",
             {
@@ -413,6 +437,31 @@ async def _simple_message_event_stream(
                 )
                 return
     except Exception as exc:  # noqa: BLE001
+        error_msg = f"Error: {exc}"
+        fallback = FinalResponse(
+            response_type="error",
+            bubble_text=error_msg,
+            card_payload={"message": error_msg, "recoverable": True},
+            confidence_tier="insufficient",
+            data_quality="critical_failure",
+            retrieval_disclosure={},
+            evidence_ids=[],
+            assumptions=[],
+            principle_conflicts=[],
+            graph_run_id=graph_run_id,
+        )
+        _append_message(
+            session_id=session.session_id,
+            role="assistant",
+            content=error_msg,
+            graph_run_id=graph_run_id,
+            metadata={
+                "response": fallback.model_dump(mode="json"),
+                "tool_calls": [],
+                "validation_errors": [str(exc)],
+                "reasoning_trace": [],
+            },
+        )
         yield _sse(
             "error",
             {

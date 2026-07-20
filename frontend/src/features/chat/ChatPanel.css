@@ -124,6 +124,12 @@
   background: var(--chat-accent-soft);
 }
 
+.chat-message__bubble--error {
+  border-color: var(--chat-risk);
+  background: var(--chat-risk-soft);
+  color: var(--chat-ink);
+}
+
 .chat-response {
   width: min(100%, 760px);
   border: 1px solid var(--chat-line);
