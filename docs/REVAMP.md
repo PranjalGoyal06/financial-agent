@@ -14,7 +14,7 @@ The plan and its rationale are in the review doc: https://claude.ai/artifact/PQJ
 - [x] 1d. Write unit tests for quant/lib, ta/lib and FIFO (sells, oversells, splits), checked against hand-computed values.
 
 ## Phase 2: fix the silent wrong answers
-- [ ] 2.0. Upgrade to LangChain 1.x and langchain-google-genai 3.x. Gemini 3 tool calls fail with a missing `thought_signature` error on 2.1.12, which breaks chat on the default model. Found in the cycle 1 end-to-end test.
+- [x] 2.0. Upgrade to LangChain 1.x and langchain-google-genai 3.x. Gemini 3 tool calls fail with a missing `thought_signature` error on 2.1.12, which breaks chat on the default model. Found in the cycle 1 end-to-end test.
 - [ ] 2a. Fix the correlation input, the triage inversion, spillover ordering (or delete spillover), the /recommend quote keys, the fallback top_picks and the precedence bugs. Add a regression test for each.
 - [ ] 2b. Make the Gemini pacing opt-in and limit it to research. Scope the circuit breaker to a single run.
 - [ ] 2c. Make citation validation blocking, and put the full metrics into the evidence as separate citable items.

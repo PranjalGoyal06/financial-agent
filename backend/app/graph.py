@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-from typing import Any, Optional, Union
+import asyncio
+import threading
+from typing import Any
 
 from langchain_core.messages import AnyMessage, SystemMessage
-from langchain_core.runnables import RunnableConfig
 from langgraph.prebuilt import ToolNode, create_react_agent
-from langgraph.store.base import BaseStore
-from pydantic import BaseModel
 
 from app.llm.provider import get_chat_model
 from app.market_data.tools import MARKET_DATA_TOOLS
@@ -73,42 +72,28 @@ USER'S PORTFOLIO:
 
 
 class SequentialToolNode(ToolNode):
-    """A custom ToolNode that executes tool calls sequentially rather than in parallel.
-    This resolves race conditions and off-by-one rendering issues in the streaming UI.
-    """
-    def _func(
-        self,
-        input: Union[
-            list[AnyMessage],
-            dict[str, Any],
-            BaseModel,
-        ],
-        config: RunnableConfig,
-        *,
-        store: Optional[BaseStore],
-    ) -> Any:
-        tool_calls, input_type = self._parse_input(input, store)
-        outputs = []
-        for call in tool_calls:
-            outputs.append(self._run_one(call, input_type, config))
-        return self._combine_tool_outputs(outputs, input_type)
+    """A ToolNode that runs one tool call at a time, in the order the model emitted them.
 
-    async def _afunc(
-        self,
-        input: Union[
-            list[AnyMessage],
-            dict[str, Any],
-            BaseModel,
-        ],
-        config: RunnableConfig,
-        *,
-        store: Optional[BaseStore],
-    ) -> Any:
-        tool_calls, input_type = self._parse_input(input, store)
-        outputs = []
-        for call in tool_calls:
-            outputs.append(await self._arun_one(call, input_type, config))
-        return self._combine_tool_outputs(outputs, input_type)
+    This avoids race conditions and out-of-order tool cards in the streaming UI.
+    ToolNode starts every call's coroutine in list order, and asyncio.Lock wakes
+    waiters first-in first-out, so the lock serialises calls in emission order
+    without copying ToolNode's private dispatch logic.
+    """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._sync_lock = threading.Lock()
+        self._async_lock: asyncio.Lock | None = None
+
+    def _run_one(self, *args: Any, **kwargs: Any) -> Any:
+        with self._sync_lock:
+            return super()._run_one(*args, **kwargs)
+
+    async def _arun_one(self, *args: Any, **kwargs: Any) -> Any:
+        if self._async_lock is None:
+            self._async_lock = asyncio.Lock()
+        async with self._async_lock:
+            return await super()._arun_one(*args, **kwargs)
 
 
 # ── Agent factory ──────────────────────────────────────────────────────────────
