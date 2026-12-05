@@ -9,7 +9,7 @@ from langchain_core.runnables import RunnableConfig
 from app.compare.schemas import CardEnvelope, ComparisonCard, ComparisonIntent
 from app.compare.state import CompareState
 from app.db import get_session
-from app.llm.provider import get_structured_model
+from app.llm.provider import structured_for_role
 from app.market_data.provider import YFinanceProvider
 from app.market_data.tools import (
     get_fundamentals_tool,
@@ -44,17 +44,10 @@ async def parse_input_node(state: CompareState, config: RunnableConfig) -> dict[
         focus = focus_text if len(focus_text) > 3 else None
         return {"tickers": chips, "focus": focus}
         
-    # Fallback path: LLM extraction
-    # Since role-based factory is missing, we'll explicitly use the cheap model
-    # (or whatever is configured). 
-    provider = state.get("llm_provider")
-    model = state.get("llm_model") or "llama-3.1-8b-instant" if provider == "groq" else None
-    
-    parser = get_structured_model(
-        ComparisonIntent, 
-        temperature=0.0,
-        provider=provider,
-        model=model
+    # Fallback path: LLM extraction, on the user's chosen model or the commands route.
+    parser = structured_for_role(
+        ComparisonIntent, "commands", temperature=0.0,
+        provider=state.get("llm_provider"), model=state.get("llm_model"),
     )
     
     try:
@@ -136,13 +129,7 @@ async def generate_comparison_node(state: CompareState, config: RunnableConfig) 
     
     provider = state.get("llm_provider")
     model = state.get("llm_model")
-    
-    generator = get_structured_model(
-        ComparisonCard,
-        temperature=0.1,
-        provider=provider,
-        model=model
-    )
+    generator = structured_for_role(ComparisonCard, "commands", temperature=0.1, provider=provider, model=model)
     
     prompt = f"""
     You are an expert financial analyst. Please compare the following two stocks: {tickers[0]} and {tickers[1]}.

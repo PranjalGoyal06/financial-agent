@@ -7,7 +7,7 @@ import yfinance as yf
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
-from app.llm.provider import get_structured_model
+from app.llm.provider import structured_for_role
 from app.research.state import ResearchState
 from app.research.utils import run_concurrently
 
@@ -118,7 +118,7 @@ async def _extract_spillover(state: ResearchState, exclude_tickers: set[str]) ->
         ("user", "{text}")
     ])
     
-    model = get_structured_model(SpilloverExtraction, temperature=0.1, provider="ollama_cloud", fallback_provider="ollama")
+    model = structured_for_role(SpilloverExtraction, "research_analysis", temperature=0.1)
     chain = prompt | model
     
     try:
@@ -215,7 +215,7 @@ async def discover_screen(state: ResearchState) -> dict:
     run_logger.log_debug("discover_screen", f"Grading {len(all_candidates)} combined raw candidates", {"all_candidates": all_candidates})
     
     # 2. Grade candidates (using local LLM)
-    grade_model = get_structured_model(CandidateGrading, temperature=0.2, provider="ollama_cloud", fallback_provider="ollama")
+    grade_model = structured_for_role(CandidateGrading, "research_analysis", temperature=0.2)
     grade_tasks = [_grade_candidate(c, grade_model, run_logger) for c in all_candidates]
     graded_results = await run_concurrently(grade_tasks, execute_async=state.get("async_execution", True))
     

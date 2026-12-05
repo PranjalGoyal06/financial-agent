@@ -8,8 +8,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from app.evidence.lib import validate_citations
-from app.llm.provider import get_structured_model
-from app.market_data.provider import normalize_ticker_symbol
+from app.llm.provider import structured_for_role
 from app.research.logger import get_run_logger
 from app.research.prompts.macro import get_macro_messages
 from app.research.prompts.portfolio import get_portfolio_messages
@@ -43,7 +42,7 @@ async def macro_synthesis_node(state: ResearchState) -> dict:
 
     logger.info("Executing Macro Synthesis...")
     messages = get_macro_messages(pack)
-    model = get_structured_model(MacroSynthesis, temperature=0.1, provider="ollama_cloud", fallback_provider="ollama")
+    model = structured_for_role(MacroSynthesis, "research_analysis", temperature=0.1)
     
     try:
         res = await model.ainvoke(messages)
@@ -78,7 +77,7 @@ async def _run_sector_synthesis(sector: str, state: ResearchState) -> tuple[str,
 
     logger.info("Executing Sector Synthesis for: %s", sector)
     messages = get_sector_messages(sector, pack)
-    model = get_structured_model(SectorSynthesis, temperature=0.1, provider="ollama_cloud", fallback_provider="ollama")
+    model = structured_for_role(SectorSynthesis, "research_analysis", temperature=0.1)
 
     try:
         res = await model.ainvoke(messages)
@@ -180,7 +179,7 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
         ("system", "You are an equity analyst. Draft a comprehensive thesis. Crucially, start with the BEAR CASE and KILL THE COMPANY risk before any bull case. Always assign a realistic confidence_score between 50 and 95 reflecting your conviction level (e.g., 80 for high conviction, 60 for moderate). Return the TickerSynthesis JSON."),
         ("user", "Ticker: {ticker}\n\nCompany Metadata:\n{metadata}\n\nSector Context: {sector_summary}\n\nEvidence:\n{evidence}")
     ])
-    draft_model = get_structured_model(TickerSynthesis, temperature=0.1, provider="ollama_cloud", fallback_provider="ollama")
+    draft_model = structured_for_role(TickerSynthesis, "research_analysis", temperature=0.1)
     
     try:
         draft: TickerSynthesis = await (draft_prompt | draft_model).ainvoke({
@@ -202,7 +201,7 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
         ("system", "You are a red-team analyst. Critique this draft thesis. Identify logical leaps, missing risks, or unwarranted optimism. Extract weaknesses as a list of strings."),
         ("user", "Draft Thesis:\n{draft}\n\nEvidence:\n{evidence}")
     ])
-    critique_model = get_structured_model(_DraftCritique, temperature=0.2, provider="ollama_cloud", fallback_provider="ollama")
+    critique_model = structured_for_role(_DraftCritique, "research_analysis", temperature=0.2)
     
     try:
         critique_res: _DraftCritique = await (critique_prompt | critique_model).ainvoke({
@@ -223,7 +222,7 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
         ("system", "You are the original equity analyst. Revise your draft thesis to address the red-team critiques. Defend your stance or adjust your recommendation/confidence. Ensure confidence_score is a realistic integer between 50 and 95. Return the TickerSynthesis JSON."),
         ("user", "Draft Thesis:\n{draft}\n\nCritiques:\n{critiques}\n\nEvidence:\n{evidence}")
     ])
-    revise_model = get_structured_model(TickerSynthesis, temperature=0.1, provider="ollama_cloud", fallback_provider="ollama")
+    revise_model = structured_for_role(TickerSynthesis, "research_analysis", temperature=0.1)
     
     try:
         revised: TickerSynthesis = await (revise_prompt | revise_model).ainvoke({
@@ -244,12 +243,7 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
         ("system", "You are the Chief Investment Officer. Review the analyst's revised thesis. You hold final veto power. Adjust the recommendation or confidence if the evidence doesn't support the analyst's conviction. Explicitly state what changed and why. Return the FrontierTickerSynthesis JSON."),
         ("user", "Revised Thesis:\n{revised}\n\nEvidence:\n{evidence}")
     ])
-    cio_model = get_structured_model(
-        FrontierTickerSynthesis, 
-        temperature=0.1, 
-        provider="gemini",
-        fallback_provider="ollama_cloud"
-    )
+    cio_model = structured_for_role(FrontierTickerSynthesis, "research_cio", temperature=0.1)
     
     final_output: TickerSynthesis = revised
     try:
@@ -336,9 +330,9 @@ async def ticker_synthesis_node(state: ResearchState) -> dict:
 
 from datetime import datetime, timezone
 
-import yfinance as yf
-
 from app.evidence.schemas import EvidenceItem, EvidencePack
+from app.market_data.provider import YFinanceProvider
+from app.market_data.schemas import HistoricalBar
 from app.quant.lib import compute_correlation_matrix
 
 
@@ -382,24 +376,9 @@ async def portfolio_synthesis_node(state: ResearchState) -> dict:
     
     if len(valid_tickers) > 1:
         try:
-            ticker_map = {normalize_ticker_symbol(t): t for t in valid_tickers}
-            norm_tickers = list(ticker_map.keys())
-            data = await asyncio.to_thread(yf.download, norm_tickers, period="3mo", progress=False)
-            if not data.empty and 'Close' in data:
-                closes = data['Close']
-                ticker_bars = {}
-                for norm_t, orig_t in ticker_map.items():
-                    if len(norm_tickers) == 1:
-                        # yfinance returns Series when single ticker
-                        series = closes.dropna()
-                        ticker_bars[orig_t] = series.values.tolist()
-                    elif norm_t in closes:
-                        series = closes[norm_t].dropna()
-                        if not series.empty:
-                            ticker_bars[orig_t] = series.values.tolist()
-                
-                if ticker_bars:
-                    correlation_matrix = compute_correlation_matrix(ticker_bars)
+            ticker_bars = await _fetch_correlation_bars(valid_tickers)
+            if len(ticker_bars) > 1:
+                correlation_matrix = compute_correlation_matrix(ticker_bars)
         except Exception as e:
             logger.warning("Failed to compute portfolio correlation matrix: %s", e)
 
@@ -460,7 +439,7 @@ async def portfolio_synthesis_node(state: ResearchState) -> dict:
         correlation_matrix=correlation_matrix,
         pack=pack,
     )
-    model = get_structured_model(PortfolioSynthesis, temperature=0.1, provider="gemini", fallback_provider="ollama_cloud")
+    model = structured_for_role(PortfolioSynthesis, "research_cio", temperature=0.1)
 
     try:
         res = await model.ainvoke(messages)
@@ -498,3 +477,23 @@ async def portfolio_synthesis_node(state: ResearchState) -> dict:
             "portfolio_synthesis": fallback_res,
             "portfolio_evidence": pack
         }
+
+
+async def _fetch_correlation_bars(tickers: list[str]) -> dict[str, list[HistoricalBar]]:
+    """Three months of dated daily bars per ticker, keyed by the caller's ticker.
+
+    compute_correlation_matrix aligns returns by date, so it needs real
+    HistoricalBar objects; passing bare close lists made every pair fail.
+    """
+    provider = YFinanceProvider()
+
+    async def _one(ticker: str) -> tuple[str, list[HistoricalBar]]:
+        try:
+            hist = await asyncio.to_thread(provider.get_historical, ticker, "3mo", "1d")
+            return ticker, list(hist.bars)
+        except Exception as exc:  # one bad ticker must not drop the whole matrix
+            logger.warning("Correlation history unavailable for %s: %s", ticker, exc)
+            return ticker, []
+
+    results = await asyncio.gather(*(_one(t) for t in tickers))
+    return {t: bars for t, bars in results if len(bars) > 1}

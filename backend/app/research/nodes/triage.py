@@ -4,7 +4,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
 from app.evidence.lib import compute_evidence_sufficiency_score
-from app.llm.provider import get_structured_model
+from app.llm.provider import structured_for_role
 from app.research.state import ResearchState
 from app.research.utils import run_concurrently
 
@@ -21,14 +21,15 @@ async def _generate_follow_up(ticker: str, pack_summary: str) -> list[str]:
     """Generates targeted follow-up queries using a local LLM."""
     prompt = ChatPromptTemplate.from_messages([
         ("system", "You are a research analyst reviewing an initial evidence pack for a stock. Generate 1 to 3 highly targeted search queries to fill any critical gaps (e.g. recent management commentary, specific risk factors). Return ONLY the JSON array."),
-        ("user", f"Ticker: {ticker}\n\nCurrent Evidence Summary:\n{pack_summary}")
+        ("user", "Ticker: {ticker}\n\nCurrent Evidence Summary:\n{pack_summary}")
     ])
     
-    model = get_structured_model(FollowUpQueries, temperature=0.1, provider="ollama", fallback_provider="ollama_cloud")
+    model = structured_for_role(FollowUpQueries, "research_light", temperature=0.1)
     chain = prompt | model
     
     try:
-        result: FollowUpQueries = await chain.ainvoke({})
+        # Values go through template variables: evidence text often contains braces.
+        result: FollowUpQueries = await chain.ainvoke({"ticker": ticker, "pack_summary": pack_summary})
         return result.queries[:3]
     except Exception as e:
         logger.warning(f"Follow-up query generation failed for {ticker}: {e}")
@@ -61,11 +62,13 @@ async def evidence_triage(state: ResearchState) -> dict:
             {"score": result.score, "is_sufficient": result.is_sufficient, "item_count": result.item_count}
         )
         
-        if not result.is_sufficient:
-            logger.warning(f"Triage: {ticker} failed sufficiency check (score {result.score}). Skipping R2.")
+        # Follow-up (R2) searches exist to fill gaps, so only tickers that are
+        # NOT yet sufficient get them.
+        if result.is_sufficient:
+            logger.info(f"Triage: {ticker} sufficient (score {result.score}). No follow-ups needed.")
             continue
-            
-        logger.info(f"Triage: {ticker} passed (score {result.score}). Planning follow-ups.")
+
+        logger.info(f"Triage: {ticker} insufficient (score {result.score}). Planning follow-ups.")
         
         summaries = [f"[{i.source}] {i.summary[:200]}" for i in pack.items[:5]]
         pack_summary = "\n".join(summaries)

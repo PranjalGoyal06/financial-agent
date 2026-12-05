@@ -3,7 +3,7 @@ import logging
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
-from app.llm.provider import get_structured_model
+from app.llm.provider import structured_for_role
 from app.research.state import ResearchState
 from app.research.store import search_prior_artifacts
 from app.research.utils import run_concurrently
@@ -36,7 +36,7 @@ async def _reconcile_ticker(ticker: str, current_synthesis: str) -> tuple[str, s
         ("user", "Prior Research:\n{prior}\n\nCurrent Research:\n{current}")
     ])
     
-    model = get_structured_model(DriftReport, temperature=0.1, provider="ollama_cloud", fallback_provider="ollama")
+    model = structured_for_role(DriftReport, "research_analysis", temperature=0.1)
     
     try:
         res: DriftReport = await (prompt | model).ainvoke({

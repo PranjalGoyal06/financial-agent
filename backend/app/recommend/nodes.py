@@ -4,7 +4,7 @@ import re
 from typing import Any
 
 from app.db import get_session
-from app.llm.provider import get_structured_model
+from app.llm.provider import structured_for_role
 from app.market_data.provider import YFinanceProvider
 from app.models import AuditEventModel
 from app.portfolio.lib import get_ticker_recommendation
@@ -13,6 +13,14 @@ from app.recommend.state import RecommendState
 from langchain_core.runnables import RunnableConfig
 
 _provider = YFinanceProvider()
+
+
+def _requested_model(state: RecommendState, config: RunnableConfig) -> tuple[str | None, str | None]:
+    """The provider/model the user picked: per-request config first, then graph state."""
+    configurable = config.get("configurable", {}) or {}
+    provider = configurable.get("llm_provider") or state.get("llm_provider")
+    model = configurable.get("llm_model") or state.get("llm_model")
+    return provider, model
 
 async def parse_input_node(state: RecommendState, config: RunnableConfig) -> dict[str, Any]:
     """Parse the raw message to extract the ticker."""
@@ -33,15 +41,8 @@ async def parse_input_node(state: RecommendState, config: RunnableConfig) -> dic
         return {"ticker": words[0].upper()}
         
     # Fallback path: LLM extraction
-    provider = config.get("configurable", {}).get("llm_provider") or state.get("llm_provider")
-    model_name = config.get("configurable", {}).get("llm_model") or state.get("llm_model") or "llama-3.1-8b-instant" if provider == "groq" else None
-    
-    parser = get_structured_model(
-        RecommendIntent, 
-        temperature=0.0,
-        provider=provider,
-        model=model_name
-    )
+    provider, model_name = _requested_model(state, config)
+    parser = structured_for_role(RecommendIntent, "commands", temperature=0.0, provider=provider, model=model_name)
     
     try:
         intent = await parser.ainvoke(last_msg)
@@ -92,15 +93,8 @@ async def generate_card_node(state: RecommendState, config: RunnableConfig) -> d
     market_data = state["market_data"] or {}
     prior_research = state["prior_research"]
 
-    provider = config["configurable"].get("llm_provider")
-    model_name = config["configurable"].get("llm_model")
-    
-    model = get_structured_model(
-        RecommendationCard,
-        provider=provider,
-        model=model_name,
-        temperature=0.0
-    )
+    provider, model_name = _requested_model(state, config)
+    model = structured_for_role(RecommendationCard, "commands", temperature=0.0, provider=provider, model=model_name)
     
     # Construct context
     quote = market_data.get("quote") or {}
@@ -108,9 +102,9 @@ async def generate_card_node(state: RecommendState, config: RunnableConfig) -> d
     
     context_parts = [
         f"Ticker: {ticker}",
-        f"Current Price: {quote.get('current_price')}",
-        f"Day Change: {quote.get('day_change_percent')}%",
-        f"52w High: {quote.get('fifty_two_week_high')} | Low: {quote.get('fifty_two_week_low')}",
+        f"Current Price: {quote.get('price')}",
+        f"Day Change: {quote.get('day_change_pct')}%",
+        f"52w High: {quote.get('week52_high')} | Low: {quote.get('week52_low')}",
         f"Market Cap: {fundamentals.get('market_cap')}",
         f"P/E Ratio: {fundamentals.get('pe_ratio')}",
         f"Profit Margin: {fundamentals.get('profit_margin')}",

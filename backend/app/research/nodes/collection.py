@@ -8,7 +8,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
 from app.evidence.schemas import EvidenceItem, EvidencePack
-from app.llm.provider import get_structured_model
+from app.llm.provider import structured_for_role
 from app.market_data.provider import (
     ProviderError,
     TickerNotFoundError,
@@ -38,7 +38,7 @@ async def _generate_queries(prompt_text: str, max_queries: int = 3) -> list[str]
         ("user", "{topic}")
     ])
     
-    model = get_structured_model(SearchQueries, temperature=0.1, provider="ollama", fallback_provider="ollama_cloud")
+    model = structured_for_role(SearchQueries, "research_light", temperature=0.1)
     chain = prompt | model
     
     try:

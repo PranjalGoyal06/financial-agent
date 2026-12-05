@@ -1,6 +1,18 @@
+"""Chat-model construction and role-based model routing.
+
+Call sites ask for a *role* ("research_analysis", "commands", ...) rather than
+naming providers. The role → provider/model table lives in settings, so moving a
+workload to another provider is a config change, not a code change.
+"""
 from __future__ import annotations
 
-from typing import Any, Literal, Type, TypeVar
+import asyncio
+import logging
+import time
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field
+from typing import Any, Iterator, Literal, Type, TypeVar
 
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.runnables import Runnable
@@ -12,114 +24,167 @@ from pydantic import BaseModel
 from app.config import settings
 
 T = TypeVar("T", bound=BaseModel)
-
-
-import asyncio
-import logging
-import time
+Role = Literal["chat", "commands", "research_light", "research_analysis", "research_cio"]
 
 logger = logging.getLogger(__name__)
 
+SUPPORTED_PROVIDERS = ("groq", "gemini", "ollama", "ollama_cloud")
+
 _LOCAL_LLM_SEMAPHORE = asyncio.Semaphore(2)
-_GEMINI_LAST_CALL_LOCK = asyncio.Lock()
-_GEMINI_LAST_CALL_TIME: float = 0.0
-_GEMINI_CIRCUIT_BROKEN: bool = False
 
 
-def reset_gemini_circuit_breaker() -> None:
-    """Reset the Gemini circuit breaker state for a new research run."""
-    global _GEMINI_CIRCUIT_BROKEN
-    _GEMINI_CIRCUIT_BROKEN = False
-    logger.info("Gemini circuit breaker reset for new run.")
+# ── Per-run Gemini guard ───────────────────────────────────────────────────────
 
 
 class GeminiCircuitBrokenError(Exception):
     """Raised when Gemini calls are disabled for the remainder of a research run."""
-    pass
+
+
+@dataclass
+class GeminiRunGuard:
+    """Pacing and a one-strike circuit breaker, scoped to a single research run.
+
+    Installed with ``gemini_run_guard()`` around a run. Outside a guard (chat,
+    slash commands) Gemini calls are neither paced nor short-circuited.
+    """
+
+    min_interval_s: float
+    last_call: float = 0.0
+    broken: bool = False
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+_RUN_GUARD: ContextVar[GeminiRunGuard | None] = ContextVar("gemini_run_guard", default=None)
+
+
+@contextmanager
+def gemini_run_guard(min_interval_s: float | None = None) -> Iterator[GeminiRunGuard]:
+    guard = GeminiRunGuard(
+        min_interval_s=settings.gemini_research_min_interval_s if min_interval_s is None else min_interval_s
+    )
+    token = _RUN_GUARD.set(guard)
+    try:
+        yield guard
+    finally:
+        _RUN_GUARD.reset(token)
+
+
+def _is_quota_error(exc: Exception) -> bool:
+    msg = str(exc)
+    return "429" in msg or "Quota exceeded" in msg or "ResourceExhausted" in msg
+
+
+class GuardedChatGoogleGenerativeAI(ChatGoogleGenerativeAI):
+    """Gemini client that honours the current run's GeminiRunGuard, if any."""
+
+    async def _before_call(self) -> GeminiRunGuard | None:
+        guard = _RUN_GUARD.get()
+        if guard is None:
+            return None
+        if guard.broken:
+            raise GeminiCircuitBrokenError(f"Gemini disabled for this run after a quota error (model '{self.model}').")
+        if guard.min_interval_s > 0:
+            async with guard.lock:
+                wait = guard.min_interval_s - (time.monotonic() - guard.last_call)
+                if guard.last_call and wait > 0:
+                    await asyncio.sleep(wait)
+                guard.last_call = time.monotonic()
+        return guard
+
+    def _on_error(self, guard: GeminiRunGuard | None, exc: Exception) -> None:
+        if guard is not None and _is_quota_error(exc):
+            guard.broken = True
+            logger.warning("Gemini quota hit; disabling Gemini for the rest of this run.")
+            raise GeminiCircuitBrokenError(f"Quota exceeded for model '{self.model}'.") from exc
+
+    async def _agenerate(self, *args: Any, **kwargs: Any) -> Any:
+        guard = await self._before_call()
+        try:
+            return await super()._agenerate(*args, **kwargs)
+        except Exception as exc:
+            self._on_error(guard, exc)
+            raise
+
+    async def _astream(self, *args: Any, **kwargs: Any) -> Any:
+        guard = await self._before_call()
+        try:
+            async for chunk in super()._astream(*args, **kwargs):
+                yield chunk
+        except Exception as exc:
+            self._on_error(guard, exc)
+            raise
 
 
 class ThrottledChatOllama(ChatOllama):
-    """ChatOllama wrapper that uses a global semaphore to throttle concurrent local inference."""
-    async def _agenerate(self, *args, **kwargs):
+    """ChatOllama with a process-wide cap on concurrent local inference."""
+
+    async def _agenerate(self, *args: Any, **kwargs: Any) -> Any:
         async with _LOCAL_LLM_SEMAPHORE:
             return await super()._agenerate(*args, **kwargs)
 
-    async def _astream(self, *args, **kwargs):
+    async def _astream(self, *args: Any, **kwargs: Any) -> Any:
         async with _LOCAL_LLM_SEMAPHORE:
             async for chunk in super()._astream(*args, **kwargs):
                 yield chunk
 
 
-class ThrottledChatGoogleGenerativeAI(ChatGoogleGenerativeAI):
-    """ChatGoogleGenerativeAI wrapper that enforces 1 RPM rate limit (60s pacing)
-    and a 1-strike circuit breaker per research run."""
+# ── Routing ────────────────────────────────────────────────────────────────────
 
-    async def _agenerate(self, *args, **kwargs):
-        global _GEMINI_LAST_CALL_TIME, _GEMINI_CIRCUIT_BROKEN
-        if _GEMINI_CIRCUIT_BROKEN:
-            raise GeminiCircuitBrokenError(
-                f"Gemini circuit breaker active for current run: skipping request for model '{self.model}'."
-            )
 
-        async with _GEMINI_LAST_CALL_LOCK:
-            if _GEMINI_CIRCUIT_BROKEN:
-                raise GeminiCircuitBrokenError(
-                    f"Gemini circuit breaker active for current run: skipping request for model '{self.model}'."
-                )
+@dataclass(frozen=True)
+class ModelSpec:
+    provider: str
+    model: str | None = None
 
-            now = time.monotonic()
-            elapsed = now - _GEMINI_LAST_CALL_TIME
-            if elapsed < 60.0 and _GEMINI_LAST_CALL_TIME > 0:
-                wait_time = 60.0 - elapsed
-                logger.info("Pacing Gemini API call (1 RPM limit): Waiting %.1fs...", wait_time)
-                await asyncio.sleep(wait_time)
-            _GEMINI_LAST_CALL_TIME = time.monotonic()
 
-        try:
-            return await super()._agenerate(*args, **kwargs)
-        except Exception as exc:
-            err_msg = str(exc)
-            if "429" in err_msg or "Quota exceeded" in err_msg or "ResourceExhausted" in err_msg:
-                _GEMINI_CIRCUIT_BROKEN = True
-                logger.warning("Gemini 429 quota limit hit. Circuit breaker activated for current run.")
-                raise GeminiCircuitBrokenError(
-                    f"429 Quota Exceeded for model '{self.model}'. Circuit breaker activated for current run."
-                ) from exc
-            raise exc
+def parse_route(route: str) -> list[ModelSpec]:
+    """Parse "groq:openai/gpt-oss-120b, gemini" into ordered ModelSpecs."""
+    specs = []
+    for entry in (e.strip() for e in route.split(",")):
+        if not entry:
+            continue
+        provider, _, model = entry.partition(":")
+        provider = provider.strip().lower()
+        if provider not in SUPPORTED_PROVIDERS:
+            raise ValueError(f"Unknown LLM provider {provider!r} in route {route!r}.")
+        specs.append(ModelSpec(provider, model.strip() or None))
+    return specs
 
-    async def _astream(self, *args, **kwargs):
-        global _GEMINI_LAST_CALL_TIME, _GEMINI_CIRCUIT_BROKEN
-        if _GEMINI_CIRCUIT_BROKEN:
-            raise GeminiCircuitBrokenError(
-                f"Gemini circuit breaker active for current run: skipping request for model '{self.model}'."
-            )
 
-        async with _GEMINI_LAST_CALL_LOCK:
-            if _GEMINI_CIRCUIT_BROKEN:
-                raise GeminiCircuitBrokenError(
-                    f"Gemini circuit breaker active for current run: skipping request for model '{self.model}'."
-                )
+def route_for(role: Role) -> list[ModelSpec]:
+    route = getattr(settings, f"llm_route_{role}", "") or settings.llm_provider
+    return parse_route(route)
 
-            now = time.monotonic()
-            elapsed = now - _GEMINI_LAST_CALL_TIME
-            if elapsed < 60.0 and _GEMINI_LAST_CALL_TIME > 0:
-                wait_time = 60.0 - elapsed
-                logger.info("Pacing Gemini API call (1 RPM limit): Waiting %.1fs...", wait_time)
-                await asyncio.sleep(wait_time)
-            _GEMINI_LAST_CALL_TIME = time.monotonic()
 
-        try:
-            async for chunk in super()._astream(*args, **kwargs):
-                yield chunk
-        except Exception as exc:
-            err_msg = str(exc)
-            if "429" in err_msg or "Quota exceeded" in err_msg or "ResourceExhausted" in err_msg:
-                _GEMINI_CIRCUIT_BROKEN = True
-                logger.warning("Gemini 429 quota limit hit. Circuit breaker activated for current run.")
-                raise GeminiCircuitBrokenError(
-                    f"429 Quota Exceeded for model '{self.model}'. Circuit breaker activated for current run."
-                ) from exc
-            raise exc
+def _is_configured(spec: ModelSpec) -> bool:
+    if spec.provider == "groq":
+        return bool(settings.groq_api_key)
+    if spec.provider == "gemini":
+        return bool(settings.gemini_api_key)
+    if spec.provider == "ollama_cloud":
+        return bool(settings.ollama_cloud_base_url)
+    return True
+
+
+def resolve_specs(
+    role: Role, provider: str | None = None, model: str | None = None
+) -> list[ModelSpec]:
+    """The role's route, with an explicit provider/model (e.g. the user's pick) first.
+
+    Unconfigured providers (no key) are skipped so a missing key degrades to the
+    next fallback instead of failing the request.
+    """
+    specs = route_for(role)
+    if provider:
+        explicit = ModelSpec(provider.lower(), model)
+        specs = [explicit] + [s for s in specs if s.provider != explicit.provider]
+    usable = [s for s in specs if _is_configured(s)]
+    if not usable:
+        raise ValueError(f"No configured LLM provider for role {role!r}; check your API keys in .env.")
+    return usable
+
+
+# ── Construction ───────────────────────────────────────────────────────────────
 
 
 def get_chat_model(
@@ -128,74 +193,80 @@ def get_chat_model(
     provider: str | None = None,
     model: str | None = None,
 ) -> BaseChatModel:
-    """Get a chat model client for the requested provider."""
-    resolved_provider = (provider or settings.llm_provider).lower()
+    """Build one chat model client. Prefer ``model_for_role`` in new code."""
+    resolved = (provider or settings.llm_provider).lower()
 
-    if resolved_provider == "groq":
-        target_model = model or settings.groq_model
-        if not settings.groq_api_key or not target_model:
-            raise ValueError(
-                "Groq API key or model is not configured. "
-                "Set GROQ_API_KEY and GROQ_MODEL in your .env file."
-            )
-        return ChatGroq(
-            api_key=settings.groq_api_key,
-            model=target_model,
-            temperature=temperature,
-            streaming=streaming,
+    if resolved == "groq":
+        target = model or settings.groq_model
+        if not settings.groq_api_key or not target:
+            raise ValueError("Groq is not configured. Set GROQ_API_KEY and GROQ_MODEL in .env.")
+        return ChatGroq(api_key=settings.groq_api_key, model=target, temperature=temperature, streaming=streaming)
+
+    if resolved == "gemini":
+        target = model or settings.gemini_model
+        if not settings.gemini_api_key or not target:
+            raise ValueError("Gemini is not configured. Set GEMINI_API_KEY and GEMINI_MODEL in .env.")
+        extra: dict[str, Any] = {}
+        if "thinking" in target.lower() or "pro" in target.lower():
+            extra.update(thinking_budget=0, include_thoughts=False)
+        return GuardedChatGoogleGenerativeAI(
+            api_key=settings.gemini_api_key, model=target, temperature=temperature,
+            streaming=streaming, max_retries=1, **extra,
         )
 
-    if resolved_provider == "ollama":
+    if resolved == "ollama":
         return ThrottledChatOllama(
-            base_url=settings.ollama_base_url,
-            model=model or settings.ollama_model,
-            temperature=temperature,
+            base_url=settings.ollama_base_url, model=model or settings.ollama_model, temperature=temperature
         )
 
-    if resolved_provider == "gemini":
-        target_model = model or settings.gemini_model
-        if not settings.gemini_api_key or not target_model:
-            raise ValueError(
-                "Gemini API key or model is not configured. "
-                "Set GEMINI_API_KEY and GEMINI_MODEL in your .env file."
-            )
-        gemini_kwargs: dict[str, Any] = {}
-        if "thinking" in target_model.lower() or "pro" in target_model.lower():
-            gemini_kwargs["thinking_budget"] = 0
-            gemini_kwargs["include_thoughts"] = False
-
-        return ThrottledChatGoogleGenerativeAI(
-            api_key=settings.gemini_api_key,
-            model=target_model,
-            temperature=temperature,
-            streaming=streaming,
-            max_retries=1,
-            **gemini_kwargs,
-        )
-
-    if resolved_provider == "ollama_cloud":
-        target_model = model or settings.ollama_cloud_model
-        if not settings.ollama_cloud_base_url or not target_model:
-            raise ValueError(
-                "Ollama Cloud base URL or model is not configured. "
-                "Set OLLAMA_CLOUD_BASE_URL and OLLAMA_CLOUD_MODEL in your .env file."
-            )
-        headers: dict[str, str] = {}
-        if settings.ollama_cloud_api_key:
-            headers["Authorization"] = f"Bearer {settings.ollama_cloud_api_key}"
-
+    if resolved == "ollama_cloud":
+        target = model or settings.ollama_cloud_model
+        if not settings.ollama_cloud_base_url or not target:
+            raise ValueError("Ollama Cloud is not configured. Set OLLAMA_CLOUD_BASE_URL and OLLAMA_CLOUD_MODEL.")
+        headers = {"Authorization": f"Bearer {settings.ollama_cloud_api_key}"} if settings.ollama_cloud_api_key else None
         return ChatOllama(
-            base_url=settings.ollama_cloud_base_url,
-            model=target_model,
-            temperature=temperature,
-            headers=headers if headers else None,
-            max_retries=3,
+            base_url=settings.ollama_cloud_base_url, model=target, temperature=temperature,
+            headers=headers, max_retries=3,
         )
 
-    raise ValueError(
-        f"Unknown LLM provider: {resolved_provider!r}. "
-        "Supported values are 'groq', 'ollama', 'gemini', and 'ollama_cloud'."
-    )
+    raise ValueError(f"Unknown LLM provider {resolved!r}. Supported: {', '.join(SUPPORTED_PROVIDERS)}.")
+
+
+def model_for_role(
+    role: Role,
+    *,
+    temperature: float = 0.1,
+    streaming: bool = False,
+    provider: str | None = None,
+    model: str | None = None,
+) -> Runnable:
+    """Chat model for a role, with the route's fallbacks attached."""
+    specs = resolve_specs(role, provider, model)
+    primary, *rest = [get_chat_model(temperature, streaming, s.provider, s.model) for s in specs]
+    return primary.with_fallbacks(rest) if rest else primary
+
+
+def _structured_method(provider: str) -> str:
+    return "json_mode" if provider == "gemini" else "function_calling"
+
+
+def structured_for_role(
+    schema: Type[T],
+    role: Role,
+    *,
+    temperature: float = 0.0,
+    provider: str | None = None,
+    model: str | None = None,
+) -> Runnable[Any, T]:
+    """Structured-output model for a role, with the route's fallbacks attached."""
+    runnables = [
+        get_chat_model(temperature, False, s.provider, s.model).with_structured_output(
+            schema, method=_structured_method(s.provider)
+        )
+        for s in resolve_specs(role, provider, model)
+    ]
+    primary, *rest = runnables
+    return primary.with_fallbacks(rest) if rest else primary
 
 
 def get_structured_model(
@@ -207,30 +278,14 @@ def get_structured_model(
     fallback_model: str | None = None,
     method: Literal["function_calling", "json_mode"] | None = None,
 ) -> Runnable[Any, T]:
-    """Get a model configured to output structured objects matching the schema."""
-    resolved_provider = (provider or settings.llm_provider).lower()
-    resolved_method = method
-    if resolved_method is None:
-        resolved_method = "json_mode" if resolved_provider == "gemini" else "function_calling"
-
-    llm = get_chat_model(
-        temperature=temperature,
-        streaming=False,
-        provider=provider,
-        model=model,
+    """Explicit provider + optional fallback. Kept for callers not yet on roles."""
+    resolved = (provider or settings.llm_provider).lower()
+    runnable = get_chat_model(temperature, False, provider, model).with_structured_output(
+        schema, method=method or _structured_method(resolved)
     )
-    runnable = llm.with_structured_output(schema, method=resolved_method)
-    
     if fallback_provider:
-        fallback_llm = get_chat_model(
-            temperature=temperature,
-            streaming=False,
-            provider=fallback_provider,
-            model=fallback_model,
+        fb = get_chat_model(temperature, False, fallback_provider, fallback_model).with_structured_output(
+            schema, method=method or _structured_method(fallback_provider.lower())
         )
-        resolved_fallback_provider = fallback_provider.lower()
-        resolved_fallback_method = method or ("json_mode" if resolved_fallback_provider == "gemini" else "function_calling")
-        fallback_runnable = fallback_llm.with_structured_output(schema, method=resolved_fallback_method)
-        runnable = runnable.with_fallbacks([fallback_runnable])
-        
+        runnable = runnable.with_fallbacks([fb])
     return runnable

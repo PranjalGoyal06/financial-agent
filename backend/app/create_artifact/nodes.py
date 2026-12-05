@@ -11,13 +11,13 @@ from app.create_artifact.schemas import ArtifactCard, ArtifactIntent
 from app.create_artifact.state import CreateArtifactState
 from app.db import AsyncSessionLocal
 from app.graph import AGENT_TOOLS
-from app.llm.provider import get_chat_model, get_structured_model
+from app.llm.provider import model_for_role, structured_for_role
 from app.models import Artifact, AuditEventModel
 
 logger = logging.getLogger(__name__)
 
 async def interpret_request_node(state: CreateArtifactState, config: RunnableConfig) -> dict:
-    llm = get_structured_model(ArtifactIntent, temperature=0.1)
+    llm = structured_for_role(ArtifactIntent, "commands", temperature=0.1)
     
     messages = state.get("messages", [])
     if not messages:
@@ -43,7 +43,7 @@ async def gather_evidence_node(state: CreateArtifactState, config: RunnableConfi
     if not intent or not intent.needs_fresh_grounding:
         return {"evidence_pack": {}}
         
-    llm = get_chat_model(temperature=0.1, streaming=False)
+    llm = model_for_role("commands", temperature=0.1)
     
     sys_prompt = """You are a financial research assistant gathering data for a report.
     Use your tools to execute the provided search queries and gather the necessary financial data.
@@ -67,7 +67,7 @@ async def generate_content_node(state: CreateArtifactState, config: RunnableConf
     evidence_pack = state.get("evidence_pack", {})
     messages = state.get("messages", [])
     
-    llm = get_chat_model(temperature=0.4, streaming=False)
+    llm = model_for_role("commands", temperature=0.4)
     
     sys_prompt = f"""You are generating a markdown artifact titled '{intent.title}'.
     Format the output strictly as Markdown. Do not include markdown code block wrappers (like ```markdown), just output the raw markdown.

@@ -31,6 +31,18 @@ class Settings(BaseSettings):
     ollama_cloud_base_url: str | None = Field(default=None, validation_alias="OLLAMA_CLOUD_BASE_URL")
     ollama_cloud_model: str | None = Field(default="nemotron-3-super:cloud", validation_alias="OLLAMA_CLOUD_MODEL")
     ollama_cloud_api_key: str | None = Field(default=None, validation_alias="OLLAMA_CLOUD_API_KEY")
+    # ── Model routing ──────────────────────────────────────────────────────────
+    # Each role maps to "provider[:model]" entries, comma-separated; entries after
+    # the first are fallbacks tried in order. A bare provider uses that provider's
+    # default model. Override per role with e.g. LLM_ROUTE_RESEARCH_ANALYSIS.
+    llm_route_chat: str = Field(default="", validation_alias="LLM_ROUTE_CHAT")
+    llm_route_commands: str = Field(default="groq,gemini", validation_alias="LLM_ROUTE_COMMANDS")
+    llm_route_research_light: str = Field(default="groq,gemini", validation_alias="LLM_ROUTE_RESEARCH_LIGHT")
+    llm_route_research_analysis: str = Field(default="groq,gemini", validation_alias="LLM_ROUTE_RESEARCH_ANALYSIS")
+    llm_route_research_cio: str = Field(default="gemini,groq", validation_alias="LLM_ROUTE_RESEARCH_CIO")
+    # Minimum spacing between Gemini calls inside a research run (free-tier quota).
+    # Chat is never paced. 0 disables pacing.
+    gemini_research_min_interval_s: float = Field(default=6.0, validation_alias="GEMINI_RESEARCH_MIN_INTERVAL_S")
     # ── Tavily ─────────────────────────────────────────────────────────────────
     tavily_api_key: str | None = Field(default=None, validation_alias="TAVILY_API_KEY")
     # ── ChromaDB ───────────────────────────────────────────────────────────────

@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db import AsyncSessionLocal, get_session
+from app.llm.provider import gemini_run_guard
 from app.models import (
     Artifact,
     ResearchRunEventModel,
@@ -81,7 +82,9 @@ async def _run_research_graph(run_id: str, user_id: str, watchlist_id: str | Non
             "portfolio_synthesis": None,
             "errors": [],
         }
-        await _research_graph.ainvoke(initial_state)
+        # Gemini pacing and the quota circuit breaker are scoped to this run only.
+        with gemini_run_guard():
+            await _research_graph.ainvoke(initial_state)
         final_status = "completed"
         run_logger.log_event("workflow", "node_complete", f"Background deep research run {run_id} completed successfully")
         logger.info("Background deep research completed successfully | run_id=%s", run_id)

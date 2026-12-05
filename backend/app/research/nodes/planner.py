@@ -9,7 +9,6 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.db import AsyncSessionLocal
-from app.llm.provider import reset_gemini_circuit_breaker
 from app.market_data.provider import normalize_ticker_symbol
 from app.models import InstrumentModel
 from app.research.logger import get_run_logger
@@ -144,7 +143,6 @@ async def plan_macro_sector(state: ResearchState) -> dict:
     and metadata for each target ticker, and populates the sectors structure
     so that macro/sector collection can begin.
     """
-    reset_gemini_circuit_breaker()
     user_id = state.get("user_id") or "local-user"
     watchlist_id = state.get("watchlist_id")
     run_id = state.get("run_id")
