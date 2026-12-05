@@ -28,7 +28,7 @@ async def resolve_asset_endpoint(
 ) -> AssetResolution:
     """Map a free-text company name or alias to NSE/BSE ticker candidates.
 
-    Example: GET /api/tools/resolve-asset?query=tata+motors
+    Example: GET /api/v1/tools/resolve-asset?query=tata+motors
     """
     return await resolve_instrument(session, query)
 
@@ -37,7 +37,7 @@ async def resolve_asset_endpoint(
 async def quote_endpoint(ticker: Annotated[str, Query(min_length=1, max_length=40)]) -> MarketQuote:
     """Latest price snapshot for an NSE (.NS) or BSE (.BO) ticker, cached for 90 seconds.
 
-    Example: GET /api/tools/quote?ticker=INFY.NS
+    Example: GET /api/v1/tools/quote?ticker=INFY.NS
     """
     ticker = ticker.upper()
     _validate_indian_ticker(ticker)
@@ -52,7 +52,7 @@ async def historical_data_endpoint(
 ) -> HistoricalDataResponse:
     """Provider-adjusted OHLCV bars. Cached 90 seconds while today's bar is open, else 24 hours.
 
-    Example: GET /api/tools/historical-data?ticker=INFY.NS&range=6mo&interval=1d
+    Example: GET /api/v1/tools/historical-data?ticker=INFY.NS&range=6mo&interval=1d
     """
     ticker = ticker.upper()
     _validate_indian_ticker(ticker)
@@ -88,6 +88,6 @@ def _validate_indian_ticker(ticker: str) -> None:
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=(
                 f"Ticker '{ticker}' must end with .NS (NSE) or .BO (BSE). "
-                "Use /api/tools/resolve-asset to find the canonical ticker for a company."
+                "Use /api/v1/tools/resolve-asset to find the canonical ticker for a company."
             ),
         )

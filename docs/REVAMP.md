@@ -31,12 +31,12 @@ The plan and its rationale are in the review doc: https://claude.ai/artifact/PQJ
 - [x] 3h. Delete dead code and debris. *Unused functions and stub nodes, stray scripts, `experiments/`, the old sample CSV and the `SamsungPractice` gitlink (untracked, left on disk); E402 cleaned up; `seed_instruments.py` now seeds from the bundled Nifty 500 list.*
 
 ## Phase 4: frontend on a component library (Mantine by default, unless Pranjal picks otherwise)
-- [ ] 4a. Add a typed API client generated from OpenAPI, TanStack Query and one SSE hook.
-- [ ] 4b. Add the library, an AppShell and per-zone routes.
-- [ ] 4c. Port Chat and Research.
-- [ ] 4d. Port Portfolio, Briefing, Watchlists, Library and Settings, and delete the old CSS.
-- [ ] 4e. Add ESLint, Prettier and Vitest, plus a frontend CI job.
+- [x] 4a. Add a typed API client generated from OpenAPI, TanStack Query and one SSE hook. *openapi-typescript + openapi-fetch (`npm run gen:api`, checked in CI by `check:api`); query hooks in `src/api/queries.ts`; `useSse` is the only SSE reader, used by chat and research.*
+- [x] 4b. Add the library, an AppShell and per-zone routes. *Mantine 9 with lazy routes for Home, Portfolio, Chat, Research, Library and Settings; the legacy `/api` mount is removed.*
+- [x] 4c. Port Chat and Research. *Chat keeps slash commands, `$`/`@` mentions, tool-call groups, cards and history replay. Research shows the pipeline, a per-ticker table, reports, warnings, stop/resume and schedules.*
+- [x] 4d. Port Portfolio, Briefing, Watchlists, Library and Settings, and delete the old CSS. *The old `src/`, its hand-written CSS and the xyflow graph are deleted.*
+- [x] 4e. Add ESLint, Prettier and Vitest, plus a frontend CI job. *CI runs lint, format check, tests, `check:api` and the build.*
 
 ## Phase 5: treat it as an ML system (basics in cycle 4)
-- [ ] 5a. Log every recommendation with its date and price so it can be scored later.
-- [ ] 5b. Build a small eval harness over cached evidence: citation precision, schema validity, and run-to-run agreement.
+- [x] 5a. Log every recommendation with its date and price so it can be scored later. *`recommendation_log` table (migration `c5e8a1f00005`), written by the persist node; a missing quote logs a null price instead of failing the run.*
+- [x] 5b. Build a small eval harness over cached evidence: citation precision, schema validity, and run-to-run agreement. *`python -m app.evals.harness [--runs N] [--json]` reads stored artifacts and their evidence packs; no LLM calls.*

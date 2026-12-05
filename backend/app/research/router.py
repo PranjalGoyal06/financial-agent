@@ -129,7 +129,8 @@ async def _run_research_graph(
         run_logger.log_event("workflow", "node_complete", f"Deep research run {run_id} completed", {"budget": usage})
     except asyncio.CancelledError:
         final_status = "cancelled"
-        run_logger.log_event("workflow", "run_failed", f"Run {run_id} was cancelled by user")
+        # The terminal run_cancelled event is logged in finally; no run_failed here.
+        run_logger.log_event("workflow", "node_warning", f"Run {run_id} was cancelled by user")
     except Exception as exc:
         final_status = "failed"
         run_errors = [f"Run failed: {type(exc).__name__}: {exc}"]

@@ -6,12 +6,12 @@ streaming chat runtime that can call Groq when credentials are configured.
 
 The current application includes:
 
-- React frontend in `frontend/`
-- FastAPI backend in `backend/`
-- Server-sent events chat endpoint at `POST /chat`
-- Portfolio CSV upload endpoint at `POST /portfolio/upload`
-- Persisted portfolio endpoint at `GET /portfolio`
-- Health endpoint at `GET /health`
+- React 19 + Mantine frontend in `frontend/` (TanStack Query, a typed client generated from the backend's OpenAPI schema)
+- FastAPI backend in `backend/`; every route lives under `/api/v1`
+- Server-sent events chat endpoint at `POST /api/v1/chat`
+- Deep research runs streamed at `GET /api/v1/research/stream/{run_id}`
+- Portfolio CSV upload endpoint at `POST /api/v1/portfolio/upload`
+- Health endpoint at `GET /api/v1/health`
 - Local user stub with no authentication
 - Docker Compose services for Postgres and Chroma
 
@@ -91,12 +91,34 @@ Run backend tests:
 .venv/bin/pytest
 ```
 
-Build the frontend:
+Check and build the frontend:
 
 ```bash
 cd frontend
+npm run lint
+npm run format:check
+npm test
 npm run build
 ```
+
+After changing a backend route or schema, regenerate the typed API client and
+commit the result (CI fails if it is stale):
+
+```bash
+cd frontend
+npm run gen:api
+```
+
+Score stored research output offline (citation precision, schema validity,
+run-to-run agreement). No LLM calls are made:
+
+```bash
+cd backend
+uv run python -m app.evals.harness
+```
+
+Every ticker verdict is also logged with its date and price in the
+`recommendation_log` table, for scoring against later prices.
 
 ## Useful URLs
 

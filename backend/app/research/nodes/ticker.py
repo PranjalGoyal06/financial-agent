@@ -57,24 +57,24 @@ async def research_ticker(task: TickerTask) -> dict[str, Any]:
     budget = current_budget()
     reason = budget.exhausted_reason() if budget else None
     if reason:
-        run_logger.log_event("ticker_synthesis", "node_skipped", f"{ticker} skipped: {reason}")
+        run_logger.log_event("ticker_synthesis", "node_skipped", f"{ticker} skipped: {reason}", target=ticker)
         return {"errors": [f"{ticker}: skipped, research budget exhausted ({reason})"]}
 
-    run_logger.log_event("collect_tickers_round1", "node_start", f"Collecting evidence for {ticker}")
+    run_logger.log_event("collect_tickers_round1", "node_start", f"Collecting evidence for {ticker}", target=ticker)
     try:
         _, pack, _ = await _collect_ticker_r1(run_id, ticker, task.get("async_execution", True))
     except Exception as exc:
         logger.exception("Round 1 collection failed for %s", ticker)
         pack = EvidencePack(pack_id=f"{run_id}_ticker_{ticker}", target=ticker, items=[], created_at=datetime.now(timezone.utc))
-        run_logger.log_event("collect_tickers_round1", "node_error", f"Collection failed for {ticker}: {exc}")
-    run_logger.log_event("collect_tickers_round1", "node_complete", f"{ticker}: {len(pack.items)} evidence items")
+        run_logger.log_event("collect_tickers_round1", "node_error", f"Collection failed for {ticker}: {exc}", target=ticker)
+    run_logger.log_event("collect_tickers_round1", "node_complete", f"{ticker}: {len(pack.items)} evidence items", target=ticker)
 
-    run_logger.log_event("evidence_triage", "node_start", f"Triage for {ticker}")
+    run_logger.log_event("evidence_triage", "node_start", f"Triage for {ticker}", target=ticker)
     queries = await plan_follow_ups(run_id, ticker, pack) if pack.items else []
-    run_logger.log_event("evidence_triage", "node_complete", f"{ticker}: {len(queries)} follow-up queries")
+    run_logger.log_event("evidence_triage", "node_complete", f"{ticker}: {len(queries)} follow-up queries", target=ticker)
 
     if queries:
-        run_logger.log_event("collect_tickers_round2", "node_start", f"Follow-up search for {ticker}")
+        run_logger.log_event("collect_tickers_round2", "node_start", f"Follow-up search for {ticker}", target=ticker)
         extra: list[EvidenceItem] = []
         for query in queries:
             try:
@@ -83,9 +83,9 @@ async def research_ticker(task: TickerTask) -> dict[str, Any]:
                 logger.warning("Round 2 search failed for %s: %s", ticker, exc)
         pack.items.extend(extra)
         pack.metadata["r2_queries"] = queries
-        run_logger.log_event("collect_tickers_round2", "node_complete", f"{ticker}: +{len(extra)} items")
+        run_logger.log_event("collect_tickers_round2", "node_complete", f"{ticker}: +{len(extra)} items", target=ticker)
 
-    run_logger.log_event("ticker_synthesis", "node_start", f"Synthesising {ticker}")
+    run_logger.log_event("ticker_synthesis", "node_start", f"Synthesising {ticker}", target=ticker)
     synthesis_state = {
         "run_id": run_id,
         "ticker_evidence": {ticker: pack},
@@ -94,7 +94,7 @@ async def research_ticker(task: TickerTask) -> dict[str, Any]:
         "discovered_tickers": task.get("discovered_tickers", []),
     }
     _, synthesis = await _run_ticker_synthesis(ticker, synthesis_state)  # type: ignore[arg-type]
-    run_logger.log_event("ticker_synthesis", "progress", f"Completed synthesis for {ticker}", {"ticker": ticker})
+    run_logger.log_event("ticker_synthesis", "progress", f"Completed synthesis for {ticker}", {"ticker": ticker}, target=ticker)
 
     update: dict[str, Any] = {"ticker_evidence": {ticker: pack}}
     if synthesis is not None:

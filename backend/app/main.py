@@ -33,5 +33,3 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(api_router, prefix="/api/v1")
-# Legacy prefix for the current frontend; removed once it calls /api/v1.
-app.include_router(api_router, prefix="/api", include_in_schema=False)

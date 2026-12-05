@@ -1,12 +1,9 @@
-import DOMPurify from "dompurify";
-import { marked } from "marked";
+import { Box, type BoxProps } from "@mantine/core";
+import { useMemo } from "react";
 
-/** Render untrusted markdown (LLM output, artifacts) as sanitized HTML. */
-export function renderMarkdown(content: string): string {
-  const rawHtml = marked.parse(content ?? "", { async: false }) as string;
-  return DOMPurify.sanitize(rawHtml);
-}
+import { renderMarkdown } from "../lib/markdown";
 
-export function Markdown({ content, className = "message-content" }: { content: string; className?: string }) {
-  return <div className={className} dangerouslySetInnerHTML={{ __html: renderMarkdown(content) }} />;
+export function Markdown({ content, ...props }: { content: string } & BoxProps) {
+  const html = useMemo(() => renderMarkdown(content), [content]);
+  return <Box className="markdown" {...props} dangerouslySetInnerHTML={{ __html: html }} />;
 }

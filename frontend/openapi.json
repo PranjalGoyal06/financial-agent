@@ -1,0 +1,3177 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "SCALE Finance Agent",
+  "version": "0.1.0"
+ },
+ "paths": {
+  "/api/v1/health": {
+   "get": {
+    "tags": [
+     "health"
+    ],
+    "summary": "Health",
+    "operationId": "health_api_v1_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChatHealthResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/models": {
+   "get": {
+    "tags": [
+     "models"
+    ],
+    "summary": "List Models",
+    "operationId": "list_models_api_v1_models_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelCatalog"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/chat": {
+   "post": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "Chat",
+    "operationId": "chat_api_v1_chat_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChatRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/chat/sessions": {
+   "get": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "List Sessions",
+    "operationId": "list_sessions_api_v1_chat_sessions_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChatSessionListResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "Create Session",
+    "operationId": "create_session_api_v1_chat_sessions_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChatSessionResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/chat/sessions/{session_id}": {
+   "get": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "Get Session Detail",
+    "operationId": "get_session_detail_api_v1_chat_sessions__session_id__get",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChatSessionResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "Update Session",
+    "operationId": "update_session_api_v1_chat_sessions__session_id__patch",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChatSessionUpdateRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChatSessionResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "Delete Session",
+    "operationId": "delete_session_api_v1_chat_sessions__session_id__delete",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/portfolio": {
+   "get": {
+    "tags": [
+     "portfolio"
+    ],
+    "summary": "Portfolio",
+    "operationId": "portfolio_api_v1_portfolio_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Portfolio Api V1 Portfolio Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/portfolio/quotes": {
+   "get": {
+    "tags": [
+     "portfolio"
+    ],
+    "summary": "Portfolio Quotes",
+    "operationId": "portfolio_quotes_api_v1_portfolio_quotes_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Portfolio Quotes Api V1 Portfolio Quotes Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/portfolio/valued": {
+   "get": {
+    "tags": [
+     "portfolio"
+    ],
+    "summary": "Portfolio Valued",
+    "operationId": "portfolio_valued_api_v1_portfolio_valued_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Portfolio Valued Api V1 Portfolio Valued Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/portfolio/upload": {
+   "post": {
+    "tags": [
+     "portfolio"
+    ],
+    "summary": "Upload Portfolio",
+    "operationId": "upload_portfolio_api_v1_portfolio_upload_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_portfolio_api_v1_portfolio_upload_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "title": "Response Upload Portfolio Api V1 Portfolio Upload Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/watchlists": {
+   "get": {
+    "tags": [
+     "watchlists"
+    ],
+    "summary": "Get Watchlists Endpoint",
+    "description": "Retrieve all watchlists for the user.",
+    "operationId": "get_watchlists_endpoint_api_v1_watchlists_get",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "local-user",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "watchlists"
+    ],
+    "summary": "Create Watchlist Endpoint",
+    "operationId": "create_watchlist_endpoint_api_v1_watchlists_post",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "local-user",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WatchlistCreateRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/watchlists/{watchlist_id}": {
+   "patch": {
+    "tags": [
+     "watchlists"
+    ],
+    "summary": "Rename Watchlist Endpoint",
+    "operationId": "rename_watchlist_endpoint_api_v1_watchlists__watchlist_id__patch",
+    "parameters": [
+     {
+      "name": "watchlist_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Watchlist Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WatchlistCreateRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "watchlists"
+    ],
+    "summary": "Delete Watchlist Endpoint",
+    "operationId": "delete_watchlist_endpoint_api_v1_watchlists__watchlist_id__delete",
+    "parameters": [
+     {
+      "name": "watchlist_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Watchlist Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/watchlists/{watchlist_id}/items": {
+   "get": {
+    "tags": [
+     "watchlists"
+    ],
+    "summary": "Get Watchlist Items Endpoint",
+    "operationId": "get_watchlist_items_endpoint_api_v1_watchlists__watchlist_id__items_get",
+    "parameters": [
+     {
+      "name": "watchlist_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Watchlist Id"
+      }
+     },
+     {
+      "name": "user_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "local-user",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "watchlists"
+    ],
+    "summary": "Add Watchlist Item Endpoint",
+    "operationId": "add_watchlist_item_endpoint_api_v1_watchlists__watchlist_id__items_post",
+    "parameters": [
+     {
+      "name": "watchlist_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Watchlist Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WatchlistItemRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/watchlists/{watchlist_id}/items/{ticker}": {
+   "delete": {
+    "tags": [
+     "watchlists"
+    ],
+    "summary": "Remove Watchlist Item Endpoint",
+    "operationId": "remove_watchlist_item_endpoint_api_v1_watchlists__watchlist_id__items__ticker__delete",
+    "parameters": [
+     {
+      "name": "watchlist_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Watchlist Id"
+      }
+     },
+     {
+      "name": "ticker",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Ticker"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/briefing/": {
+   "get": {
+    "tags": [
+     "Briefing"
+    ],
+    "summary": "Get Dashboard Briefing",
+    "description": "Retrieve the full briefing zone payload for the dashboard.",
+    "operationId": "get_dashboard_briefing_api_v1_briefing__get",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "local-user",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BriefingResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/research/trigger": {
+   "post": {
+    "tags": [
+     "Research"
+    ],
+    "summary": "Trigger Research",
+    "description": "Trigger a deep research analysis workflow run in the background.",
+    "operationId": "trigger_research_api_v1_research_trigger_post",
+    "parameters": [
+     {
+      "name": "watchlist_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Optional ID of a specific watchlist to run against",
+       "title": "Watchlist Id"
+      },
+      "description": "Optional ID of a specific watchlist to run against"
+     },
+     {
+      "name": "async_execution",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "description": "Whether to run research steps asynchronously",
+       "default": true,
+       "title": "Async Execution"
+      },
+      "description": "Whether to run research steps asynchronously"
+     },
+     {
+      "name": "user_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "local-user",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Trigger Research Api V1 Research Trigger Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/research/resume/{run_id}": {
+   "post": {
+    "tags": [
+     "Research"
+    ],
+    "summary": "Resume Research",
+    "description": "Resume a failed or cancelled run from its last checkpoint; finished steps are not redone.",
+    "operationId": "resume_research_api_v1_research_resume__run_id__post",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Resume Research Api V1 Research Resume  Run Id  Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/research/cancel/{run_id}": {
+   "post": {
+    "tags": [
+     "Research"
+    ],
+    "summary": "Cancel Research",
+    "description": "Cancel an active background deep research run.",
+    "operationId": "cancel_research_api_v1_research_cancel__run_id__post",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Cancel Research Api V1 Research Cancel  Run Id  Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/research/status/{run_id}": {
+   "get": {
+    "tags": [
+     "Research"
+    ],
+    "summary": "Get Run Status",
+    "description": "Retrieve the status of a triggered deep research run, with any failed sections.",
+    "operationId": "get_run_status_api_v1_research_status__run_id__get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Get Run Status Api V1 Research Status  Run Id  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/research/logs/{run_id}": {
+   "get": {
+    "tags": [
+     "Research"
+    ],
+    "summary": "Get Run Logs",
+    "description": "Retrieve Tier-2 granular JSONL logs for a run.",
+    "operationId": "get_run_logs_api_v1_research_logs__run_id__get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "node",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Node"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/research/stream/{run_id}": {
+   "get": {
+    "tags": [
+     "Research"
+    ],
+    "summary": "Stream Run Events",
+    "description": "SSE endpoint for live-streaming run events, replays backlog first.",
+    "operationId": "stream_run_events_api_v1_research_stream__run_id__get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/research/events/{run_id}": {
+   "get": {
+    "tags": [
+     "Research"
+    ],
+    "summary": "Get Run Events",
+    "description": "Polling fallback for clients dropping SSE.",
+    "operationId": "get_run_events_api_v1_research_events__run_id__get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "ISO timestamp cursor",
+       "title": "After"
+      },
+      "description": "ISO timestamp cursor"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Get Run Events Api V1 Research Events  Run Id  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/research/runs": {
+   "get": {
+    "tags": [
+     "Research"
+    ],
+    "summary": "List Runs",
+    "description": "List historical research runs.",
+    "operationId": "list_runs_api_v1_research_runs_get",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "local-user",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": true
+          }
+         },
+         "title": "Response List Runs Api V1 Research Runs Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/research/runs/{run_id}": {
+   "patch": {
+    "tags": [
+     "Research"
+    ],
+    "summary": "Rename Run",
+    "description": "Rename a historical research run.",
+    "operationId": "rename_run_api_v1_research_runs__run_id__patch",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RenameRunRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Rename Run Api V1 Research Runs  Run Id  Patch"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "Research"
+    ],
+    "summary": "Delete Run",
+    "description": "Delete a historical research run.",
+    "operationId": "delete_run_api_v1_research_runs__run_id__delete",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Delete Run Api V1 Research Runs  Run Id  Delete"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/research/schedule": {
+   "post": {
+    "tags": [
+     "Research"
+    ],
+    "summary": "Create Schedule",
+    "description": "Create a scheduled run. The worker picks it up within a minute.",
+    "operationId": "create_schedule_api_v1_research_schedule_post",
+    "parameters": [
+     {
+      "name": "cron_expression",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Cron Expression"
+      }
+     },
+     {
+      "name": "watchlist_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Watchlist Id"
+      }
+     },
+     {
+      "name": "user_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "local-user",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Create Schedule Api V1 Research Schedule Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/research/schedules": {
+   "get": {
+    "tags": [
+     "Research"
+    ],
+    "summary": "List Schedules",
+    "description": "List active scheduled runs with Next Run Time & Watchlist metadata.",
+    "operationId": "list_schedules_api_v1_research_schedules_get",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "local-user",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": true
+          }
+         },
+         "title": "Response List Schedules Api V1 Research Schedules Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/research/schedules/{schedule_id}": {
+   "delete": {
+    "tags": [
+     "Research"
+    ],
+    "summary": "Delete Schedule",
+    "description": "Delete a scheduled run.",
+    "operationId": "delete_schedule_api_v1_research_schedules__schedule_id__delete",
+    "parameters": [
+     {
+      "name": "schedule_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Schedule Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Delete Schedule Api V1 Research Schedules  Schedule Id  Delete"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/research/recommendations": {
+   "get": {
+    "tags": [
+     "Research"
+    ],
+    "summary": "Get All Recommendations",
+    "description": "Retrieve the latest recommendations for all tickers in the user watchlist.",
+    "operationId": "get_all_recommendations_api_v1_research_recommendations_get",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "local-user",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": true
+          }
+         },
+         "title": "Response Get All Recommendations Api V1 Research Recommendations Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/research/artifact/{run_id}/{artifact_type}": {
+   "get": {
+    "tags": [
+     "Research"
+    ],
+    "summary": "Get Research Artifact",
+    "description": "Retrieve the markdown report and evidence pack for a specific research product.",
+    "operationId": "get_research_artifact_api_v1_research_artifact__run_id___artifact_type__get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "artifact_type",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "enum": [
+        "macro",
+        "sector",
+        "ticker",
+        "portfolio"
+       ],
+       "type": "string",
+       "title": "Artifact Type"
+      }
+     },
+     {
+      "name": "target",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Ticker or sector name (optional)",
+       "title": "Target"
+      },
+      "description": "Ticker or sector name (optional)"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Get Research Artifact Api V1 Research Artifact  Run Id   Artifact Type  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/artifacts": {
+   "get": {
+    "tags": [
+     "Artifacts"
+    ],
+    "summary": "List Artifacts",
+    "description": "Retrieve all artifacts, optionally filtered by source_type.",
+    "operationId": "list_artifacts_api_v1_artifacts_get",
+    "parameters": [
+     {
+      "name": "source_type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Source Type"
+      }
+     },
+     {
+      "name": "user_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "local-user",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": true
+          }
+         },
+         "title": "Response List Artifacts Api V1 Artifacts Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Artifacts"
+    ],
+    "summary": "Upload Artifact",
+    "description": "Upload a manually created artifact.",
+    "operationId": "upload_artifact_api_v1_artifacts_post",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "local-user",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ArtifactCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Upload Artifact Api V1 Artifacts Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/artifacts/{artifact_id}": {
+   "delete": {
+    "tags": [
+     "Artifacts"
+    ],
+    "summary": "Delete Artifact Endpoint",
+    "description": "Delete an artifact by ID.",
+    "operationId": "delete_artifact_endpoint_api_v1_artifacts__artifact_id__delete",
+    "parameters": [
+     {
+      "name": "artifact_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Artifact Id"
+      }
+     },
+     {
+      "name": "user_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "local-user",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "Artifacts"
+    ],
+    "summary": "Rename Artifact Endpoint",
+    "description": "Rename or update an artifact.",
+    "operationId": "rename_artifact_endpoint_api_v1_artifacts__artifact_id__patch",
+    "parameters": [
+     {
+      "name": "artifact_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Artifact Id"
+      }
+     },
+     {
+      "name": "user_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "local-user",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ArtifactUpdate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Rename Artifact Endpoint Api V1 Artifacts  Artifact Id  Patch"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/tools/resolve-asset": {
+   "get": {
+    "tags": [
+     "market-data"
+    ],
+    "summary": "Resolve Asset Endpoint",
+    "description": "Map a free-text company name or alias to NSE/BSE ticker candidates.\n\nExample: GET /api/v1/tools/resolve-asset?query=tata+motors",
+    "operationId": "resolve_asset_endpoint_api_v1_tools_resolve_asset_get",
+    "parameters": [
+     {
+      "name": "query",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200,
+       "title": "Query"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AssetResolution"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/tools/quote": {
+   "get": {
+    "tags": [
+     "market-data"
+    ],
+    "summary": "Quote Endpoint",
+    "description": "Latest price snapshot for an NSE (.NS) or BSE (.BO) ticker, cached for 90 seconds.\n\nExample: GET /api/v1/tools/quote?ticker=INFY.NS",
+    "operationId": "quote_endpoint_api_v1_tools_quote_get",
+    "parameters": [
+     {
+      "name": "ticker",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 40,
+       "title": "Ticker"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MarketQuote"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/tools/historical-data": {
+   "get": {
+    "tags": [
+     "market-data"
+    ],
+    "summary": "Historical Data Endpoint",
+    "description": "Provider-adjusted OHLCV bars. Cached 90 seconds while today's bar is open, else 24 hours.\n\nExample: GET /api/v1/tools/historical-data?ticker=INFY.NS&range=6mo&interval=1d",
+    "operationId": "historical_data_endpoint_api_v1_tools_historical_data_get",
+    "parameters": [
+     {
+      "name": "ticker",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 40,
+       "title": "Ticker"
+      }
+     },
+     {
+      "name": "range",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "6mo",
+       "title": "Range"
+      }
+     },
+     {
+      "name": "interval",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "1d",
+       "title": "Interval"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HistoricalDataResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/search/stocks": {
+   "get": {
+    "summary": "Search Stocks",
+    "description": "Search stocks by symbol or name in the local database. Returns top 10 results.",
+    "operationId": "search_stocks_api_v1_search_stocks_get",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "",
+       "title": "Q"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/StockResponse"
+         },
+         "title": "Response Search Stocks Api V1 Search Stocks Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "ActionCard": {
+    "properties": {
+     "ticker": {
+      "type": "string",
+      "title": "Ticker"
+     },
+     "recommendation": {
+      "type": "string",
+      "title": "Recommendation"
+     },
+     "confidence_score": {
+      "type": "integer",
+      "title": "Confidence Score"
+     },
+     "confidence_tier": {
+      "type": "string",
+      "enum": [
+       "high",
+       "moderate",
+       "low",
+       "unknown"
+      ],
+      "title": "Confidence Tier"
+     },
+     "headline": {
+      "type": "string",
+      "title": "Headline"
+     },
+     "bear_case_snippet": {
+      "type": "string",
+      "title": "Bear Case Snippet"
+     },
+     "change_context": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Context"
+     },
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ticker",
+     "recommendation",
+     "confidence_score",
+     "confidence_tier",
+     "headline",
+     "bear_case_snippet",
+     "run_id"
+    ],
+    "title": "ActionCard"
+   },
+   "ActionDeskData": {
+    "properties": {
+     "cards": {
+      "items": {
+       "$ref": "#/components/schemas/ActionCard"
+      },
+      "type": "array",
+      "title": "Cards"
+     },
+     "total_qualifying": {
+      "type": "integer",
+      "title": "Total Qualifying"
+     },
+     "has_overflow": {
+      "type": "boolean",
+      "title": "Has Overflow"
+     }
+    },
+    "type": "object",
+    "required": [
+     "cards",
+     "total_qualifying",
+     "has_overflow"
+    ],
+    "title": "ActionDeskData"
+   },
+   "ArtifactCreate": {
+    "properties": {
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "content_markdown": {
+      "type": "string",
+      "title": "Content Markdown"
+     },
+     "tags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Tags",
+      "default": []
+     },
+     "metadata_json": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Metadata Json",
+      "default": {}
+     },
+     "source_type": {
+      "type": "string",
+      "title": "Source Type",
+      "default": "user_upload"
+     }
+    },
+    "type": "object",
+    "required": [
+     "title",
+     "content_markdown"
+    ],
+    "title": "ArtifactCreate"
+   },
+   "ArtifactUpdate": {
+    "properties": {
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     }
+    },
+    "type": "object",
+    "title": "ArtifactUpdate"
+   },
+   "Asset": {
+    "properties": {
+     "canonical_ticker": {
+      "type": "string",
+      "title": "Canonical Ticker"
+     },
+     "exchange": {
+      "type": "string",
+      "enum": [
+       "NSE",
+       "BSE"
+      ],
+      "title": "Exchange"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "asset_class": {
+      "type": "string",
+      "title": "Asset Class"
+     },
+     "currency": {
+      "type": "string",
+      "title": "Currency",
+      "default": "INR"
+     },
+     "confidence": {
+      "type": "number",
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Confidence"
+     }
+    },
+    "type": "object",
+    "required": [
+     "canonical_ticker",
+     "exchange",
+     "name",
+     "asset_class",
+     "confidence"
+    ],
+    "title": "Asset",
+    "description": "A single resolved ticker candidate.\n\nconfidence is a 0.0\u20131.0 match score against the original free-text query.\nMultiple Assets with the same underlying company but different exchanges are\nalways returned separately \u2014 never collapsed."
+   },
+   "AssetResolution": {
+    "properties": {
+     "query": {
+      "type": "string",
+      "title": "Query"
+     },
+     "resolved": {
+      "type": "boolean",
+      "title": "Resolved"
+     },
+     "candidates": {
+      "items": {
+       "$ref": "#/components/schemas/Asset"
+      },
+      "type": "array",
+      "title": "Candidates"
+     }
+    },
+    "type": "object",
+    "required": [
+     "query",
+     "resolved",
+     "candidates"
+    ],
+    "title": "AssetResolution",
+    "description": "Result of a free-text \u2192 ticker resolution request.\n\nLayer 1 (Raw fetch) \u2014 pure deterministic mapping, no LLM involvement.\nresolved=False means no NSE/BSE candidates were found; candidates is empty."
+   },
+   "Body_upload_portfolio_api_v1_portfolio_upload_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file"
+    ],
+    "title": "Body_upload_portfolio_api_v1_portfolio_upload_post"
+   },
+   "Breadth": {
+    "properties": {
+     "advancers": {
+      "type": "integer",
+      "title": "Advancers"
+     },
+     "decliners": {
+      "type": "integer",
+      "title": "Decliners"
+     },
+     "unchanged": {
+      "type": "integer",
+      "title": "Unchanged"
+     }
+    },
+    "type": "object",
+    "required": [
+     "advancers",
+     "decliners",
+     "unchanged"
+    ],
+    "title": "Breadth"
+   },
+   "BriefingResponse": {
+    "properties": {
+     "greeting": {
+      "$ref": "#/components/schemas/GreetingData"
+     },
+     "climate": {
+      "$ref": "#/components/schemas/ClimateData"
+     },
+     "action_desk": {
+      "$ref": "#/components/schemas/ActionDeskData"
+     },
+     "no_action": {
+      "$ref": "#/components/schemas/NoActionData"
+     },
+     "top_news": {
+      "items": {
+       "$ref": "#/components/schemas/NewsItem"
+      },
+      "type": "array",
+      "title": "Top News"
+     }
+    },
+    "type": "object",
+    "required": [
+     "greeting",
+     "climate",
+     "action_desk",
+     "no_action",
+     "top_news"
+    ],
+    "title": "BriefingResponse"
+   },
+   "ChatHealthResponse": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "user_id": {
+      "type": "string",
+      "title": "User Id"
+     },
+     "runtime": {
+      "type": "string",
+      "title": "Runtime"
+     },
+     "checks": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/ServiceStatus"
+      },
+      "type": "object",
+      "title": "Checks"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status",
+     "user_id",
+     "runtime"
+    ],
+    "title": "ChatHealthResponse"
+   },
+   "ChatMessageResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "content": {
+      "type": "string",
+      "title": "Content"
+     },
+     "thinking": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Thinking"
+     },
+     "blocks_json": {
+      "anyOf": [
+       {
+        "items": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Blocks Json"
+     },
+     "tool_calls": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tool Calls"
+     },
+     "tool_call_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tool Call Id"
+     },
+     "tool_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tool Name"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "role",
+     "content",
+     "created_at"
+    ],
+    "title": "ChatMessageResponse"
+   },
+   "ChatRequest": {
+    "properties": {
+     "message": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Message"
+     },
+     "thread_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Thread Id",
+      "description": "Chat thread ID for checkpointer context memory."
+     },
+     "mentions": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Mentions",
+      "description": "List of recognized mentions."
+     },
+     "llm_provider": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Llm Provider",
+      "description": "LLM provider override: 'groq' or 'ollama'. Defaults to the server setting."
+     },
+     "llm_model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Llm Model",
+      "description": "Model name override. Defaults to the server setting for the resolved provider."
+     }
+    },
+    "type": "object",
+    "required": [
+     "message"
+    ],
+    "title": "ChatRequest"
+   },
+   "ChatSessionListResponse": {
+    "properties": {
+     "sessions": {
+      "items": {
+       "$ref": "#/components/schemas/ChatSessionResponse"
+      },
+      "type": "array",
+      "title": "Sessions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sessions"
+    ],
+    "title": "ChatSessionListResponse"
+   },
+   "ChatSessionResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "updated_at": {
+      "type": "string",
+      "title": "Updated At"
+     },
+     "messages": {
+      "items": {
+       "$ref": "#/components/schemas/ChatMessageResponse"
+      },
+      "type": "array",
+      "title": "Messages"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "ChatSessionResponse"
+   },
+   "ChatSessionUpdateRequest": {
+    "properties": {
+     "title": {
+      "type": "string",
+      "title": "Title"
+     }
+    },
+    "type": "object",
+    "required": [
+     "title"
+    ],
+    "title": "ChatSessionUpdateRequest"
+   },
+   "ClimateData": {
+    "properties": {
+     "nifty50": {
+      "$ref": "#/components/schemas/Metric"
+     },
+     "india_vix": {
+      "$ref": "#/components/schemas/VixMetric"
+     },
+     "holdings_breadth": {
+      "$ref": "#/components/schemas/Breadth"
+     },
+     "portfolio_net_pnl": {
+      "$ref": "#/components/schemas/PortfolioNetPnl"
+     },
+     "fetched_at": {
+      "type": "string",
+      "title": "Fetched At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "nifty50",
+     "india_vix",
+     "holdings_breadth",
+     "portfolio_net_pnl",
+     "fetched_at"
+    ],
+    "title": "ClimateData"
+   },
+   "GreetingData": {
+    "properties": {
+     "greeting": {
+      "type": "string",
+      "title": "Greeting"
+     },
+     "market_status": {
+      "type": "string",
+      "enum": [
+       "open",
+       "closed"
+      ],
+      "title": "Market Status"
+     },
+     "market_closed_relative_time": {
+      "type": "string",
+      "title": "Market Closed Relative Time"
+     },
+     "research_run_relative_time": {
+      "type": "string",
+      "title": "Research Run Relative Time"
+     },
+     "tickers_analyzed": {
+      "type": "integer",
+      "title": "Tickers Analyzed"
+     }
+    },
+    "type": "object",
+    "required": [
+     "greeting",
+     "market_status",
+     "market_closed_relative_time",
+     "research_run_relative_time",
+     "tickers_analyzed"
+    ],
+    "title": "GreetingData"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "HistoricalBar": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "open": {
+      "type": "number",
+      "title": "Open"
+     },
+     "high": {
+      "type": "number",
+      "title": "High"
+     },
+     "low": {
+      "type": "number",
+      "title": "Low"
+     },
+     "close": {
+      "type": "number",
+      "title": "Close"
+     },
+     "volume": {
+      "type": "integer",
+      "title": "Volume"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "open",
+     "high",
+     "low",
+     "close",
+     "volume"
+    ],
+    "title": "HistoricalBar",
+    "description": "Single OHLCV bar. Closes are provider-adjusted (splits, dividends)."
+   },
+   "HistoricalDataResponse": {
+    "properties": {
+     "ticker": {
+      "type": "string",
+      "title": "Ticker"
+     },
+     "range": {
+      "type": "string",
+      "title": "Range"
+     },
+     "interval": {
+      "type": "string",
+      "title": "Interval"
+     },
+     "bars": {
+      "items": {
+       "$ref": "#/components/schemas/HistoricalBar"
+      },
+      "type": "array",
+      "title": "Bars"
+     },
+     "adjusted": {
+      "type": "boolean",
+      "title": "Adjusted"
+     },
+     "provider": {
+      "type": "string",
+      "title": "Provider"
+     },
+     "fetched_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Fetched At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ticker",
+     "range",
+     "interval",
+     "bars",
+     "adjusted",
+     "provider",
+     "fetched_at"
+    ],
+    "title": "HistoricalDataResponse",
+    "description": "OHLCV series for a ticker.\n\nLayer 1 (Raw fetch) \u2014 adjusted=True always for yfinance; field exists so a\nfuture provider can signal unadjusted closes without changing callers."
+   },
+   "MarketQuote": {
+    "properties": {
+     "ticker": {
+      "type": "string",
+      "title": "Ticker"
+     },
+     "exchange": {
+      "type": "string",
+      "enum": [
+       "NSE",
+       "BSE"
+      ],
+      "title": "Exchange"
+     },
+     "price": {
+      "type": "number",
+      "title": "Price"
+     },
+     "day_change": {
+      "type": "number",
+      "title": "Day Change"
+     },
+     "day_change_pct": {
+      "type": "number",
+      "title": "Day Change Pct"
+     },
+     "volume": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Volume"
+     },
+     "week52_high": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Week52 High"
+     },
+     "week52_low": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Week52 Low"
+     },
+     "provider": {
+      "type": "string",
+      "title": "Provider"
+     },
+     "fetched_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Fetched At"
+     },
+     "fresh_until": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Fresh Until"
+     },
+     "is_stale": {
+      "type": "boolean",
+      "title": "Is Stale"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ticker",
+     "exchange",
+     "price",
+     "day_change",
+     "day_change_pct",
+     "volume",
+     "week52_high",
+     "week52_low",
+     "provider",
+     "fetched_at",
+     "fresh_until",
+     "is_stale"
+    ],
+    "title": "MarketQuote",
+    "description": "Live or recently-cached price snapshot for a single Indian equity ticker.\n\nLayer 1 (Raw fetch) \u2014 output suitable for direct citation.\nmarket_cap is intentionally absent; compute it as price \u00d7 shares_outstanding\nat the aggregation layer (Layer 2) to keep this schema a pure data carrier."
+   },
+   "Metric": {
+    "properties": {
+     "price": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price"
+     },
+     "day_change_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Day Change Pct"
+     }
+    },
+    "type": "object",
+    "title": "Metric"
+   },
+   "ModelCatalog": {
+    "properties": {
+     "default_provider": {
+      "type": "string",
+      "title": "Default Provider"
+     },
+     "providers": {
+      "items": {
+       "$ref": "#/components/schemas/ProviderModels"
+      },
+      "type": "array",
+      "title": "Providers"
+     },
+     "routes": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "type": "object",
+      "title": "Routes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "default_provider",
+     "providers",
+     "routes"
+    ],
+    "title": "ModelCatalog"
+   },
+   "NewsItem": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "url": {
+      "type": "string",
+      "title": "Url"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "published_at": {
+      "type": "string",
+      "title": "Published At"
+     },
+     "target": {
+      "type": "string",
+      "title": "Target"
+     },
+     "summary": {
+      "type": "string",
+      "title": "Summary"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "url",
+     "source",
+     "published_at",
+     "target",
+     "summary"
+    ],
+    "title": "NewsItem"
+   },
+   "NoActionData": {
+    "properties": {
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     },
+     "total_reviewed": {
+      "type": "integer",
+      "title": "Total Reviewed"
+     }
+    },
+    "type": "object",
+    "required": [
+     "count",
+     "total_reviewed"
+    ],
+    "title": "NoActionData"
+   },
+   "PortfolioNetPnl": {
+    "properties": {
+     "amount": {
+      "type": "number",
+      "title": "Amount"
+     },
+     "pct": {
+      "type": "number",
+      "title": "Pct"
+     }
+    },
+    "type": "object",
+    "required": [
+     "amount",
+     "pct"
+    ],
+    "title": "PortfolioNetPnl"
+   },
+   "ProviderModels": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "configured": {
+      "type": "boolean",
+      "title": "Configured"
+     },
+     "local": {
+      "type": "boolean",
+      "title": "Local"
+     },
+     "models": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Models"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "label",
+     "configured",
+     "local",
+     "models"
+    ],
+    "title": "ProviderModels"
+   },
+   "RenameRunRequest": {
+    "properties": {
+     "title": {
+      "type": "string",
+      "title": "Title"
+     }
+    },
+    "type": "object",
+    "required": [
+     "title"
+    ],
+    "title": "RenameRunRequest"
+   },
+   "ServiceStatus": {
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "title": "Ok"
+     },
+     "latency_ms": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latency Ms"
+     },
+     "provider": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider"
+     },
+     "last_success": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Success"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ok"
+    ],
+    "title": "ServiceStatus"
+   },
+   "StockResponse": {
+    "properties": {
+     "symbol": {
+      "type": "string",
+      "title": "Symbol"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "isin": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Isin"
+     },
+     "series": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Series"
+     },
+     "exchange": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Exchange",
+      "default": "NSE"
+     }
+    },
+    "type": "object",
+    "required": [
+     "symbol",
+     "name"
+    ],
+    "title": "StockResponse"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   },
+   "VixMetric": {
+    "properties": {
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "tier": {
+      "type": "string",
+      "enum": [
+       "low",
+       "moderate",
+       "elevated",
+       "high",
+       "unknown"
+      ],
+      "title": "Tier"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tier"
+    ],
+    "title": "VixMetric"
+   },
+   "WatchlistCreateRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "title": "WatchlistCreateRequest"
+   },
+   "WatchlistItemRequest": {
+    "properties": {
+     "ticker": {
+      "type": "string",
+      "title": "Ticker"
+     },
+     "exchange": {
+      "type": "string",
+      "title": "Exchange",
+      "default": "NSE"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ticker"
+    ],
+    "title": "WatchlistItemRequest"
+   }
+  }
+ }
+}

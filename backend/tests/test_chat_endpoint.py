@@ -59,7 +59,7 @@ def _tool_end_event(name: str, output: str) -> dict:
 
 def test_health_reports_chat_runtime(client: TestClient) -> None:
     """Verify that the health check endpoint returns 200 and the correct runtime."""
-    response = client.get("/api/health")
+    response = client.get("/api/v1/health")
 
     assert response.status_code == 200
     body = response.json()
@@ -76,7 +76,7 @@ def test_chat_streams_token_and_final_events(client: TestClient) -> None:
         patch("app.chat.service.build_agent", return_value=stub),
         _PORTFOLIO_PATCH,
     ):
-        response = client.post("/api/chat", json={"message": "Hello"})
+        response = client.post("/api/v1/chat", json={"message": "Hello"})
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
@@ -106,7 +106,7 @@ def test_chat_streams_tool_call_events(client: TestClient) -> None:
         patch("app.chat.service.build_agent", return_value=stub),
         _PORTFOLIO_PATCH,
     ):
-        response = client.post("/api/chat", json={"message": "INFY price?"})
+        response = client.post("/api/v1/chat", json={"message": "INFY price?"})
 
     body = response.text
     assert "event: tool_call" in body
@@ -123,7 +123,7 @@ def test_chat_streams_error_when_llm_unconfigured(client: TestClient) -> None:
         ),
         _PORTFOLIO_PATCH,
     ):
-        response = client.post("/api/chat", json={"message": "Hello"})
+        response = client.post("/api/v1/chat", json={"message": "Hello"})
 
     assert response.status_code == 200
     body = response.text
@@ -144,7 +144,7 @@ def test_chat_streams_error_on_graph_failure(client: TestClient) -> None:
         patch("app.chat.service.build_agent", return_value=stub),
         _PORTFOLIO_PATCH,
     ):
-        response = client.post("/api/chat", json={"message": "Hello"})
+        response = client.post("/api/v1/chat", json={"message": "Hello"})
 
     body = response.text
     assert "event: error" in body
@@ -153,7 +153,7 @@ def test_chat_streams_error_on_graph_failure(client: TestClient) -> None:
 
 def test_chat_rejects_empty_message(client: TestClient) -> None:
     """Verify that an empty chat message is rejected with 422 Unprocessable Entity."""
-    response = client.post("/api/chat", json={"message": ""})
+    response = client.post("/api/v1/chat", json={"message": ""})
     assert response.status_code == 422
 
 

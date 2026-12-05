@@ -179,7 +179,7 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
 
     # 3a. Draft Thesis (Bear-case first - Tier 2 Nemotron)
     run_logger = get_run_logger(state.get("run_id"))
-    run_logger.log_event("ts_draft", "node_start", f"Drafting thesis for {ticker}")
+    run_logger.log_event("ts_draft", "node_start", f"Drafting thesis for {ticker}", target=ticker)
     draft_prompt = ChatPromptTemplate.from_messages([
         ("system", prompts.load("research/ticker_draft_system")),
         ("user", "Ticker: {ticker}\n\nCompany Metadata:\n{metadata}\n\nSector Context: {sector_summary}\n\nEvidence:\n{evidence}")
@@ -194,14 +194,14 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
             "evidence": evidence_text
         })
         run_logger.log_debug("ts_draft", f"Draft complete for {ticker}", {"ticker": ticker, "draft": draft.model_dump()})
-        run_logger.log_event("ts_draft", "node_complete", f"Draft complete for {ticker}")
+        run_logger.log_event("ts_draft", "node_complete", f"Draft complete for {ticker}", target=ticker)
     except Exception as exc:
         logger.error("Ticker %s draft synthesis failed: %s", ticker, exc)
-        run_logger.log_event("ts_draft", "node_error", f"Draft failed for {ticker}: {exc}")
+        run_logger.log_event("ts_draft", "node_error", f"Draft failed for {ticker}: {exc}", target=ticker)
         return ticker, None
 
     # 3b. Adversarial Critique (Tier 2 Nemotron)
-    run_logger.log_event("ts_critique", "node_start", f"Critiquing thesis for {ticker}")
+    run_logger.log_event("ts_critique", "node_start", f"Critiquing thesis for {ticker}", target=ticker)
     critique_prompt = ChatPromptTemplate.from_messages([
         ("system", prompts.load("research/ticker_critique_system")),
         ("user", "Draft Thesis:\n{draft}\n\nEvidence:\n{evidence}")
@@ -215,14 +215,14 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
         })
         critiques = critique_res.weaknesses
         run_logger.log_debug("ts_critique", f"Critique complete for {ticker}", {"ticker": ticker, "critiques": critiques})
-        run_logger.log_event("ts_critique", "node_complete", f"Critique complete for {ticker}")
+        run_logger.log_event("ts_critique", "node_complete", f"Critique complete for {ticker}", target=ticker)
     except Exception as exc:
         logger.warning("Ticker %s critique failed: %s", ticker, exc)
-        run_logger.log_event("ts_critique", "node_error", f"Critique failed for {ticker}: {exc}")
+        run_logger.log_event("ts_critique", "node_error", f"Critique failed for {ticker}: {exc}", target=ticker)
         critiques = []
 
     # 3c. Revised Thesis (Tier 2 Nemotron)
-    run_logger.log_event("ts_revise", "node_start", f"Revising thesis for {ticker}")
+    run_logger.log_event("ts_revise", "node_start", f"Revising thesis for {ticker}", target=ticker)
     revise_prompt = ChatPromptTemplate.from_messages([
         ("system", prompts.load("research/ticker_revise_system")),
         ("user", "Draft Thesis:\n{draft}\n\nCritiques:\n{critiques}\n\nEvidence:\n{evidence}")
@@ -236,14 +236,14 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
             "evidence": evidence_text
         })
         run_logger.log_debug("ts_revise", f"Revision complete for {ticker}", {"ticker": ticker, "revised": revised.model_dump()})
-        run_logger.log_event("ts_revise", "node_complete", f"Revision complete for {ticker}")
+        run_logger.log_event("ts_revise", "node_complete", f"Revision complete for {ticker}", target=ticker)
     except Exception as exc:
         logger.error("Ticker %s revise synthesis failed: %s", ticker, exc)
-        run_logger.log_event("ts_revise", "node_error", f"Revision failed for {ticker}: {exc}")
+        run_logger.log_event("ts_revise", "node_error", f"Revision failed for {ticker}: {exc}", target=ticker)
         return ticker, None
 
     # 3d. Frontier Judgment (CIO - Tier 3 Gemini)
-    run_logger.log_event("ts_cio", "node_start", f"CIO judgment for {ticker}")
+    run_logger.log_event("ts_cio", "node_start", f"CIO judgment for {ticker}", target=ticker)
     cio_prompt = ChatPromptTemplate.from_messages([
         ("system", prompts.load("research/ticker_cio_system")),
         ("user", "Revised Thesis:\n{revised}\n\nEvidence:\n{evidence}")
@@ -263,10 +263,10 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
         final_output.target_price = cio_judgment.target_price
         # Add the frontier reasoning to the rationale
         final_output.rationale.insert(0, f"CIO Judgment: {cio_judgment.what_changed_and_why}")
-        run_logger.log_event("ts_cio", "node_complete", f"CIO Judgment complete for {ticker}")
+        run_logger.log_event("ts_cio", "node_complete", f"CIO Judgment complete for {ticker}", target=ticker)
     except Exception as exc:
         logger.warning("Ticker %s CIO Judgment failed (all retries/fallbacks exhausted). Falling back to Analyst Revised Thesis: %s", ticker, exc)
-        run_logger.log_event("ts_cio", "node_warning", f"CIO Judgment failed for {ticker}, falling back: {exc}")
+        run_logger.log_event("ts_cio", "node_warning", f"CIO Judgment failed for {ticker}, falling back: {exc}", target=ticker)
         final_output.frontier_judgment_unavailable = True
 
     # Assign provenance fields based on state
@@ -278,15 +278,15 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
         final_output.discovery_reason = "Surfaced via automated discovery scanning."
 
     # Validate citations on the final output
-    run_logger.log_event("ts_validate", "node_start", f"Validating citations for {ticker}")
+    run_logger.log_event("ts_validate", "node_start", f"Validating citations for {ticker}", target=ticker)
     final_output, invalid = await enforce_citations(final_output, pack, _ticker_cited_text)
     if invalid:
         # Unverifiable thesis: keep the text for inspection but withdraw the call.
         final_output.recommendation = "insufficient_data"
         final_output.rationale.insert(0, f"Withdrawn: the thesis cited evidence that does not exist ({', '.join(invalid)}).")
-        run_logger.log_event("ts_validate", "node_error", f"Citations unresolved for {ticker}: {invalid}")
+        run_logger.log_event("ts_validate", "node_error", f"Citations unresolved for {ticker}: {invalid}", target=ticker)
 
-    run_logger.log_event("ts_validate", "node_complete", f"Citation validation complete for {ticker}")
+    run_logger.log_event("ts_validate", "node_complete", f"Citation validation complete for {ticker}", target=ticker)
     return ticker, final_output
 
 

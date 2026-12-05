@@ -122,7 +122,7 @@ class ResearchRunLogger:
     def log_event(
         self,
         node: str,
-        event_type: Literal["node_start", "node_complete", "node_skipped", "node_error", "llm_call", "api_traffic", "triage_gate", "drift_report", "exception", "run_completed", "run_failed", "run_cancelled"],
+        event_type: Literal["node_start", "node_complete", "node_skipped", "node_error", "node_warning", "progress", "llm_call", "api_traffic", "triage_gate", "drift_report", "exception", "run_completed", "run_failed", "run_cancelled"],
         summary: str,
         payload: dict[str, Any] | None = None,
         level: Literal["INFO", "WARNING", "ERROR", "DEBUG"] = "INFO",

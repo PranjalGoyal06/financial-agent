@@ -45,11 +45,12 @@ async def plan_follow_ups(run_id: str, ticker: str, pack: EvidencePack) -> list[
         "evidence_triage", "triage_gate",
         f"Sufficiency check for {ticker}: score={result.score}, sufficient={result.is_sufficient}",
         {"ticker": ticker, "score": result.score, "is_sufficient": result.is_sufficient, "item_count": result.item_count},
+        target=ticker,
     )
     if result.is_sufficient:
         return []
     summary = "\n".join(f"[{i.source}] {i.summary[:200]}" for i in pack.items[:5])
     queries = await _generate_follow_up(ticker, summary)
     if queries:
-        run_logger.log_event("evidence_triage", "llm_call", f"Follow-up queries generated for {ticker}", {"queries": queries})
+        run_logger.log_event("evidence_triage", "llm_call", f"Follow-up queries generated for {ticker}", {"queries": queries}, target=ticker)
     return queries
