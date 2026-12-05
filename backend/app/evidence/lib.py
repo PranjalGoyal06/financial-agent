@@ -103,7 +103,8 @@ def validate_citations(
     pack: EvidencePack,
 ) -> CitationValidationResult:
     """Extract citations (e.g., [news_001], [mkt_002]) from text and validate against pack."""
-    pattern = r"\[([a-zA-Z0-9_-]+)\]"
+    # Some models (e.g. gpt-oss) emit 【id】 instead of [id]; both must be checked.
+    pattern = r"[\[【]([a-zA-Z0-9_-]+)[\]】]"
     found = re.findall(pattern, text)
     unique_citations = list(dict.fromkeys(found))
     

@@ -131,3 +131,10 @@ def test_each_metric_is_its_own_citable_item():
     items = metric_evidence_items("INFY.NS", {"total_return": 0.1, "volatility_annualized": 0.25, "sharpe_ratio": None}, datetime.now(timezone.utc))
     assert [i.id for i in items] == ["comp_infy_ns_total_return", "comp_infy_ns_volatility_annualized"]
     assert items[0].summary == "Total return over the period: +10.00%"
+
+
+def test_fullwidth_bracket_citations_are_validated():
+    from app.evidence.lib import validate_citations
+
+    result = validate_citations("claim 【news_1】 and 【made_up】", _pack())
+    assert result.valid_citations == ["news_1"] and result.invalid_citations == ["made_up"]
