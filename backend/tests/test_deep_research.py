@@ -52,9 +52,8 @@ async def test_macro_synthesis_node_with_evidence() -> None:
     mock_model.ainvoke.return_value = mock_res
     
     with patch("app.research.nodes.synthesis.structured_for_role", return_value=mock_model):
-        with patch("app.research.nodes.synthesis.validate_citations") as mock_val:
-            mock_val.return_value.is_valid = True
-            result = await macro_synthesis_node(state)
-            
-            assert "macro_synthesis" in result
-            assert result["macro_synthesis"] == mock_res
+        # [item_1] exists in the pack, so citation enforcement passes untouched.
+        result = await macro_synthesis_node(state)
+
+        assert "macro_synthesis" in result
+        assert result["macro_synthesis"] == mock_res

@@ -1,8 +1,7 @@
 import asyncio
-import json
 import logging
 from datetime import datetime, timezone
-from typing import cast
+from typing import Any, cast
 
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
@@ -227,17 +226,7 @@ async def _collect_ticker_r1(run_id: str, ticker: str, execute_async: bool = Tru
         )
 
     if bars:
-        metrics = compute_all_metrics(bars)
-        items.append(
-            EvidenceItem(
-                id=f"comp_{ticker.lower().replace('.', '_')}",
-                type="computed_metric",
-                source="internal_computation",
-                fetched_at=fetched_at,
-                freshness="same_day",
-                summary=json.dumps({"total_return": metrics.get("total_return")}),
-            )
-        )
+        items.extend(metric_evidence_items(ticker, compute_all_metrics(bars), fetched_at))
 
     pack = EvidencePack(
         pack_id=f"{run_id}_ticker_{ticker}",
@@ -246,6 +235,44 @@ async def _collect_ticker_r1(run_id: str, ticker: str, execute_async: bool = Tru
         created_at=fetched_at,
     )
     return ticker, pack, bars
+
+
+# Metric key -> (label, formatter). Each becomes its own citable evidence item,
+# so a thesis can cite e.g. [comp_infy_ns_volatility_annualized] instead of one opaque blob.
+_METRIC_FORMATS: dict[str, tuple[str, Any]] = {
+    "total_return": ("Total return over the period", lambda v: f"{v:+.2%}"),
+    "cagr": ("CAGR (annualised)", lambda v: f"{v:+.2%}"),
+    "volatility_annualized": ("Annualised volatility", lambda v: f"{v:.2%}"),
+    "max_drawdown": ("Maximum drawdown", lambda v: f"{v:.2%}"),
+    "sharpe_ratio": ("Sharpe ratio (rf 6.5%)", lambda v: f"{v:.2f}"),
+    "pct_from_high": ("Distance from 52-week high", lambda v: f"{v:+.2%}"),
+    "pct_from_low": ("Distance from 52-week low", lambda v: f"{v:+.2%}"),
+}
+
+
+def metric_evidence_items(ticker: str, metrics: dict[str, Any], fetched_at: datetime) -> list[EvidenceItem]:
+    slug = ticker.lower().replace(".", "_")
+    items = []
+    for key, (label, fmt) in _METRIC_FORMATS.items():
+        value = metrics.get(key)
+        if value is None:
+            continue
+        summary = f"{label}: {fmt(value)}"
+        if key == "max_drawdown" and metrics.get("max_drawdown_peak_date"):
+            summary += f" (peak {metrics['max_drawdown_peak_date']}, trough {metrics['max_drawdown_trough_date']})"
+        if key in ("pct_from_high", "pct_from_low") and metrics.get("high_52w") is not None:
+            summary += f" (52w range {metrics['low_52w']:.2f}-{metrics['high_52w']:.2f})"
+        items.append(
+            EvidenceItem(
+                id=f"comp_{slug}_{key}",
+                type="computed_metric",
+                source="internal_computation",
+                fetched_at=fetched_at,
+                freshness="same_day",
+                summary=summary,
+            )
+        )
+    return items
 
 
 async def collect_tickers_round1(state: ResearchState) -> dict:

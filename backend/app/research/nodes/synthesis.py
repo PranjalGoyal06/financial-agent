@@ -7,8 +7,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from app.evidence.lib import validate_citations
 from app.llm.provider import structured_for_role
+from app.research.citations import enforce_citations
 from app.research.logger import get_run_logger
 from app.research.prompts.macro import get_macro_messages
 from app.research.prompts.portfolio import get_portfolio_messages
@@ -51,11 +51,11 @@ async def macro_synthesis_node(state: ResearchState) -> dict:
             run_logger.log_event("macro_synthesis", "node_warning", "Macro synthesis returned empty response. Skipping macro update.")
             return {}
         run_logger.log_debug("macro_synthesis", "LLM response generated", {"res": res.model_dump()})
-        # Validate citations
-        val = validate_citations(res.analysis_markdown + " ".join(res.key_drivers), pack)
-        if not val.is_valid:
-            logger.warning("Macro synthesis contained invalid citations: %s", val.invalid_citations)
-            run_logger.log_debug("macro_synthesis", "Citation validation failed", {"invalid_citations": val.invalid_citations})
+        res, invalid = await enforce_citations(res, pack, _overview_cited_text)
+        if invalid:
+            msg = f"Macro synthesis discarded: cites unknown evidence {invalid}"
+            run_logger.log_event("macro_synthesis", "node_error", msg, {"invalid_citations": invalid})
+            return {"errors": [msg]}
         run_logger.log_event("macro_synthesis", "node_complete", "Macro Synthesis complete.")
         return {"macro_synthesis": res}
     except Exception as exc:
@@ -83,11 +83,10 @@ async def _run_sector_synthesis(sector: str, state: ResearchState) -> tuple[str,
         res = await model.ainvoke(messages)
         run_logger = get_run_logger(state.get("run_id"))
         run_logger.log_debug("sector_synthesis", f"LLM response generated for {sector}", {"sector": sector, "res": res.model_dump()})
-        # Validate citations
-        val = validate_citations(res.analysis_markdown + " ".join(res.key_drivers), pack)
-        if not val.is_valid:
-            logger.warning("Sector %s synthesis contained invalid citations: %s", sector, val.invalid_citations)
-            run_logger.log_debug("sector_synthesis", f"Citation validation failed for {sector}", {"sector": sector, "invalid_citations": val.invalid_citations})
+        res, invalid = await enforce_citations(res, pack, _overview_cited_text)
+        if invalid:
+            run_logger.log_event("sector_synthesis", "node_error", f"Sector {sector} discarded: cites unknown evidence {invalid}")
+            return sector, None
         return sector, res
     except Exception as exc:
         logger.error("Sector synthesis failed for %s: %s", sector, exc)
@@ -274,17 +273,13 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
 
     # Validate citations on the final output
     run_logger.log_event("ts_validate", "node_start", f"Validating citations for {ticker}")
-    citation_text = (
-        final_output.analysis_markdown + " " +
-        " ".join(final_output.rationale) + " " +
-        " ".join(final_output.risk_factors) + " " +
-        final_output.bear_case
-    )
-    val = validate_citations(citation_text, pack)
-    if not val.is_valid:
-        logger.warning("Ticker %s synthesis contained invalid citations: %s", ticker, val.invalid_citations)
-        run_logger.log_debug("ts_validate", f"Citation validation failed for {ticker}", {"ticker": ticker, "invalid_citations": val.invalid_citations})
-        
+    final_output, invalid = await enforce_citations(final_output, pack, _ticker_cited_text)
+    if invalid:
+        # Unverifiable thesis: keep the text for inspection but withdraw the call.
+        final_output.recommendation = "insufficient_data"
+        final_output.rationale.insert(0, f"Withdrawn: the thesis cited evidence that does not exist ({', '.join(invalid)}).")
+        run_logger.log_event("ts_validate", "node_error", f"Citations unresolved for {ticker}: {invalid}")
+
     run_logger.log_event("ts_validate", "node_complete", f"Citation validation complete for {ticker}")
     return ticker, final_output
 
@@ -446,14 +441,11 @@ async def portfolio_synthesis_node(state: ResearchState) -> dict:
         if res is None:
             raise ValueError("LLM returned empty structured response for portfolio synthesis.")
         run_logger.log_debug("portfolio_synthesis", "LLM response generated", {"res": res.model_dump()})
-        # Validate citations
-        val = validate_citations(
-            res.analysis_markdown + " " + " ".join(res.allocation_adjustments),
-            pack,
+        res, invalid = await enforce_citations(
+            res, pack, lambda r: r.analysis_markdown + " " + " ".join(r.allocation_adjustments), role="research_cio"
         )
-        if not val.is_valid:
-            logger.warning("Portfolio synthesis contained invalid citations: %s", val.invalid_citations)
-            run_logger.log_debug("portfolio_synthesis", "Citation validation failed", {"invalid_citations": val.invalid_citations})
+        if invalid:
+            raise ValueError(f"portfolio synthesis cites unknown evidence {invalid}")
         run_logger.log_event("portfolio_synthesis", "node_complete", "Portfolio Synthesis complete.")
         return {
             "portfolio_synthesis": res,
@@ -507,3 +499,11 @@ def _fallback_top_picks(ticker_recs: dict[str, dict[str, Any]]) -> list[str]:
         if str(rec.get("recommendation", "")).upper() in ("BUY", "ADD")
     ]
     return [t for t, _ in sorted(buys, key=lambda x: x[1], reverse=True)]
+
+
+def _overview_cited_text(res: Any) -> str:
+    return res.analysis_markdown + " " + " ".join(res.key_drivers)
+
+
+def _ticker_cited_text(res: Any) -> str:
+    return " ".join([res.analysis_markdown, *res.rationale, *res.risk_factors, res.bear_case])
