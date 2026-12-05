@@ -43,19 +43,18 @@ def build_research_graph() -> StateGraph:
     # 2. Add edges (linear chain layout for single-execution guarantees)
     workflow.add_edge(START, "plan_macro_sector")
     workflow.add_edge("plan_macro_sector", "collect_macro_sector")
-    
-    # discover_screen runs here specifically because spillover extraction needs
-    # macro/sector evidence; screener/competitor vectors have no such dependency 
-    # and could theoretically run earlier if this ever needs to be parallelized.
-    workflow.add_edge("collect_macro_sector", "discover_screen")
-    
+
+    # Macro and sector synthesis run before discovery: spillover extraction reads
+    # their analysis text, so running them later left spillover with no input.
+    workflow.add_edge("collect_macro_sector", "macro_synthesis")
+    workflow.add_edge("macro_synthesis", "sector_synthesis")
+    workflow.add_edge("sector_synthesis", "discover_screen")
+
     workflow.add_edge("discover_screen", "plan_tickers")
     workflow.add_edge("plan_tickers", "collect_tickers_round1")
     workflow.add_edge("collect_tickers_round1", "evidence_triage")
     workflow.add_edge("evidence_triage", "collect_tickers_round2")
-    workflow.add_edge("collect_tickers_round2", "macro_synthesis")
-    workflow.add_edge("macro_synthesis", "sector_synthesis")
-    workflow.add_edge("sector_synthesis", "ticker_synthesis")
+    workflow.add_edge("collect_tickers_round2", "ticker_synthesis")
     workflow.add_edge("ticker_synthesis", "reconcile_with_prior")
     workflow.add_edge("reconcile_with_prior", "portfolio_synthesis")
     workflow.add_edge("portfolio_synthesis", "persist")

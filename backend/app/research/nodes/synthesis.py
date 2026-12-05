@@ -469,7 +469,7 @@ async def portfolio_synthesis_node(state: ResearchState) -> dict:
         )
         fallback_res = PortfolioSynthesis(
             allocation_adjustments=["Maintain target weights across active watchlist positions."],
-            top_picks=[t for t, rec in ticker_recs.items() if getattr(rec, "recommendation", "").upper() in ("BUY", "STRONG BUY")],
+            top_picks=_fallback_top_picks(ticker_recs),
             risk_aggregates="Portfolio concentration risk review pending full frontier synthesis.",
             analysis_markdown=f"### Portfolio Synthesis (Fallback Summary)\n\nAutomated frontier portfolio synthesis degraded gracefully due to model limits ({clean_msg}). Analyst recommendations for watchlist tickers remain active.",
         )
@@ -497,3 +497,13 @@ async def _fetch_correlation_bars(tickers: list[str]) -> dict[str, list[Historic
 
     results = await asyncio.gather(*(_one(t) for t in tickers))
     return {t: bars for t, bars in results if len(bars) > 1}
+
+
+def _fallback_top_picks(ticker_recs: dict[str, dict[str, Any]]) -> list[str]:
+    """Buy-rated tickers, highest confidence first. ``ticker_recs`` values are dicts."""
+    buys = [
+        (t, rec.get("confidence_score") or 0.0)
+        for t, rec in ticker_recs.items()
+        if str(rec.get("recommendation", "")).upper() in ("BUY", "ADD")
+    ]
+    return [t for t, _ in sorted(buys, key=lambda x: x[1], reverse=True)]
