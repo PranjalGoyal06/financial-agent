@@ -49,6 +49,14 @@ class Settings(BaseSettings):
     # Minimum spacing between Gemini calls inside a research run (free-tier quota).
     # Chat is never paced. 0 disables pacing.
     gemini_research_min_interval_s: float = Field(default=6.0, validation_alias="GEMINI_RESEARCH_MIN_INTERVAL_S")
+    # Run scheduled research inside the web process (single-process dev). Default:
+    # the separate worker (`python -m app.worker`) runs schedules.
+    scheduler_in_web: bool = Field(default=False, validation_alias="SCHEDULER_IN_WEB")
+    # Per-run research budget: LLM calls and wall-clock minutes.
+    research_max_llm_calls: int = Field(default=150, validation_alias="RESEARCH_MAX_LLM_CALLS")
+    research_max_minutes: float = Field(default=45.0, validation_alias="RESEARCH_MAX_MINUTES")
+    # Parallel per-ticker pipelines in a research run.
+    research_ticker_concurrency: int = Field(default=2, validation_alias="RESEARCH_TICKER_CONCURRENCY")
     # ── Tavily ─────────────────────────────────────────────────────────────────
     tavily_api_key: str | None = Field(default=None, validation_alias="TAVILY_API_KEY")
     # ── ChromaDB ───────────────────────────────────────────────────────────────

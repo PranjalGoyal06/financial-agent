@@ -21,7 +21,7 @@ from app.research.prompts.macro import get_macro_messages
 from app.research.prompts.portfolio import get_portfolio_messages
 from app.research.prompts.sector import get_sector_messages
 from app.research.schemas import (
-    FrontierTickerSynthesis,
+    CioDelta,
     MacroSynthesis,
     PortfolioSynthesis,
     SectorSynthesis,
@@ -248,11 +248,11 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
         ("system", prompts.load("research/ticker_cio_system")),
         ("user", "Revised Thesis:\n{revised}\n\nEvidence:\n{evidence}")
     ])
-    cio_model = structured_for_role(FrontierTickerSynthesis, "research_cio", temperature=0.1)
+    cio_model = structured_for_role(CioDelta, "research_cio", temperature=0.1)
     
     final_output: TickerSynthesis = revised
     try:
-        cio_judgment: FrontierTickerSynthesis = await (cio_prompt | cio_model).ainvoke({
+        cio_judgment: CioDelta = await (cio_prompt | cio_model).ainvoke({
             "revised": revised.model_dump_json(),
             "evidence": evidence_text
         })
@@ -290,43 +290,6 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
     return ticker, final_output
 
 
-async def ticker_synthesis_node(state: ResearchState) -> dict:
-    """Synthesize ticker-level evidence using a 5-step pipeline."""
-    run_id = state.get("run_id")
-    run_logger = get_run_logger(run_id)
-    
-    tickers = state.get("tickers") or []
-    if not tickers:
-        run_logger.log_event("ticker_synthesis", "node_skipped", "Ticker Synthesis skipped (no tickers)")
-        return {}
-
-    run_logger.log_event("ticker_synthesis", "node_start", f"Ticker Synthesis Node starting | run_id={run_id}", {"total_tickers": len(tickers)})
-
-    sem = asyncio.Semaphore(2)
-
-    async def _paced_synthesis(ticker_symbol: str):
-        async with sem:
-            res = await _run_ticker_synthesis(ticker_symbol, state)
-            await asyncio.sleep(1.0)
-            run_logger.log_event("ticker_synthesis", "progress", f"Completed synthesis for {ticker_symbol}", {"total_tickers": len(tickers), "ticker": ticker_symbol})
-            return res
-
-    tasks = [_paced_synthesis(tick) for tick in tickers]
-    results = await run_concurrently(tasks, execute_async=state.get("async_execution", True))
-
-    updates: dict = {}
-    errors: list[str] = []
-    for ticker, res in results:
-        if res:
-            updates[ticker] = res
-        else:
-            errors.append(f"Ticker synthesis failed for {ticker}")
-
-    run_logger.log_event("ticker_synthesis", "node_complete", f"Ticker Synthesis complete. Processed {len(results)} tickers.", {"total_tickers": len(tickers)})
-    result: dict[str, Any] = {"ticker_synthesis": updates}
-    if errors:
-        result["errors"] = errors
-    return result
 
 
 

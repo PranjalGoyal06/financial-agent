@@ -46,7 +46,6 @@ class ResearchState(TypedDict):
     sector_evidence: Annotated[dict[str, EvidencePack], merge_dict]
     ticker_evidence: Annotated[dict[str, EvidencePack], merge_dict]
     portfolio_evidence: EvidencePack | None
-    follow_up_queries: Annotated[dict[str, list[str]], merge_dict]
 
     # ── Generated Syntheses ───────────────────────────────────────────────────
     macro_synthesis: MacroSynthesis | None

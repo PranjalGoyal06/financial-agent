@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy import delete, desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.checkpointer import get_checkpointer_context
 from app.config import settings
 from app.db import AsyncSessionLocal, get_session
 from app.llm.provider import gemini_run_guard
@@ -24,6 +25,7 @@ from app.models import (
     utc_now,
 )
 from app.portfolio.service import get_ticker_recommendation
+from app.research.budget import BudgetCallback, research_budget
 from app.research.graph import build_research_graph
 from app.research.logger import (
     cleanup_sse_queue,
@@ -36,99 +38,126 @@ from app.watchlist.service import get_watchlist
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/research", tags=["Research"])
 
-# Compiled graph singleton
-_research_graph = build_research_graph().compile()
-
 # Active Background Tasks Registry for Cancellation
 _ACTIVE_TASKS: dict[str, asyncio.Task] = {}
 
 # ── Background Task Runner ────────────────────────────────────────────────────
 
-async def _run_research_graph(run_id: str, user_id: str, watchlist_id: str | None = None, async_execution: bool = True) -> None:
-    """Execute the compiled LangGraph workflow in the background."""
-    logger.info("Starting background deep research | run_id=%s user_id=%s watchlist_id=%s", run_id, user_id, watchlist_id)
-    
-    # Register run in DB first to satisfy foreign key constraints for events
+
+def _initial_state(run_id: str, user_id: str, watchlist_id: str | None, async_execution: bool) -> dict[str, Any]:
+    return {
+        "run_id": run_id,
+        "user_id": user_id,
+        "watchlist_id": watchlist_id,
+        "async_execution": async_execution,
+        "tickers": [],
+        "discovered_tickers": [],
+        "sectors": [],
+        "ticker_to_sector": {},
+        "macro_evidence": None,
+        "sector_evidence": {},
+        "ticker_evidence": {},
+        "portfolio_evidence": None,
+        "macro_synthesis": None,
+        "sector_synthesis": {},
+        "ticker_synthesis": {},
+        "portfolio_synthesis": None,
+        "drift_reports": {},
+        "errors": [],
+    }
+
+
+async def _mark_run(run_id: str, user_id: str, watchlist_id: str | None, resume: bool) -> bool:
+    """Create the run row, or flip an existing one back to running on resume."""
     try:
         async with AsyncSessionLocal() as session:
-            db_run = ResearchRunModel(id=run_id, user_id=user_id, watchlist_id=watchlist_id, status="running")
-            session.add(db_run)
+            if resume:
+                db_run = await session.get(ResearchRunModel, run_id)
+                if db_run is None:
+                    return False
+                db_run.status = "running"
+                db_run.completed_at = None
+            else:
+                session.add(ResearchRunModel(id=run_id, user_id=user_id, watchlist_id=watchlist_id, status="running"))
             await session.commit()
+        return True
     except Exception as e:
-        logger.error(f"Failed to create ResearchRunModel for {run_id}: {e}")
+        logger.error("Failed to record research run %s: %s", run_id, e)
+        return False
+
+
+async def _run_research_graph(
+    run_id: str,
+    user_id: str,
+    watchlist_id: str | None = None,
+    async_execution: bool = True,
+    resume: bool = False,
+) -> None:
+    """Run (or resume) the research graph for one run, checkpointed under thread_id=run_id."""
+    logger.info("Starting deep research | run_id=%s watchlist_id=%s resume=%s", run_id, watchlist_id, resume)
+    if not await _mark_run(run_id, user_id, watchlist_id, resume):
         return
 
     run_logger = get_run_logger(run_id)
-    run_logger.log_event("workflow", "node_start", f"Starting background deep research run {run_id}")
+    run_logger.log_event("workflow", "node_start", f"{'Resuming' if resume else 'Starting'} deep research run {run_id}")
 
     final_status = "failed"
     run_errors: list[str] = []
+    usage: dict[str, Any] = {}
     try:
-        initial_state: dict[str, Any] = {
-            "run_id": run_id,
-            "user_id": user_id,
-            "watchlist_id": watchlist_id,
-            "async_execution": async_execution,
-            "tickers": [],
-            "discovered_tickers": [],
-            "sectors": [],
-            "ticker_to_sector": {},
-            "macro_evidence": None,
-            "sector_evidence": {},
-            "ticker_evidence": {},
-            "portfolio_evidence": None,
-            "macro_synthesis": None,
-            "sector_synthesis": {},
-            "ticker_synthesis": {},
-            "portfolio_synthesis": None,
-            "errors": [],
-        }
-        # Gemini pacing and the quota circuit breaker are scoped to this run only.
-        with gemini_run_guard():
-            final_state = await _research_graph.ainvoke(initial_state)
+        with (
+            gemini_run_guard(),
+            research_budget(settings.research_max_llm_calls, settings.research_max_minutes) as budget,
+        ):
+            config = {
+                "configurable": {"thread_id": run_id},
+                "callbacks": [BudgetCallback(budget)],
+                "max_concurrency": max(1, settings.research_ticker_concurrency),
+            }
+            async with get_checkpointer_context() as checkpointer:
+                graph = build_research_graph().compile(checkpointer=checkpointer)
+                payload = None if resume else _initial_state(run_id, user_id, watchlist_id, async_execution)
+                final_state = await graph.ainvoke(payload, config)
+                # Checkpoints only matter for resuming an unfinished run.
+                try:
+                    await checkpointer.adelete_thread(run_id)
+                except Exception as exc:
+                    logger.warning("Could not drop checkpoints for %s: %s", run_id, exc)
+            usage = budget.usage()
         run_errors = list(final_state.get("errors") or [])
         final_status = "completed"
-        run_logger.log_event("workflow", "node_complete", f"Background deep research run {run_id} completed successfully")
-        logger.info("Background deep research completed successfully | run_id=%s", run_id)
+        run_logger.log_event("workflow", "node_complete", f"Deep research run {run_id} completed", {"budget": usage})
     except asyncio.CancelledError:
         final_status = "cancelled"
         run_logger.log_event("workflow", "run_failed", f"Run {run_id} was cancelled by user")
-        logger.info("Background deep research run cancelled | run_id=%s", run_id)
     except Exception as exc:
         final_status = "failed"
+        run_errors = [f"Run failed: {type(exc).__name__}: {exc}"]
         run_logger.log_exception("workflow", exc, f"Workflow execution failed for run_id={run_id}")
-        logger.exception("Background deep research run failed | run_id=%s: %s", run_id, exc)
+        logger.exception("Deep research run failed | run_id=%s", run_id)
     finally:
         _ACTIVE_TASKS.pop(run_id, None)
-        # 1. Update ResearchRunModel status
         try:
             async with AsyncSessionLocal() as session:
-                stmt = select(ResearchRunModel).where(ResearchRunModel.id == run_id)
-                res = await session.execute(stmt)
-                db_run = res.scalar_one_or_none()
+                db_run = await session.get(ResearchRunModel, run_id)
                 if db_run:
                     db_run.status = final_status
                     db_run.errors = run_errors
                     db_run.completed_at = utc_now()
                     await session.commit()
         except Exception as e:
-            logger.error(f"Failed to update ResearchRunModel status for {run_id}: {e}")
+            logger.error("Failed to update ResearchRunModel status for %s: %s", run_id, e)
 
-        # 2. Emit terminal event to queue to unblock SSE subscribers
-        if final_status == "completed":
-            term_event = "run_completed"
-        elif final_status == "cancelled":
-            term_event = "run_cancelled"
-        else:
-            term_event = "run_failed"
+        term_event = {"completed": "run_completed", "cancelled": "run_cancelled"}.get(final_status, "run_failed")
         summary = f"Run {final_status}"
         if final_status == "completed" and run_errors:
             summary += f" with {len(run_errors)} failed section{'s' if len(run_errors) != 1 else ''}"
-        run_logger.log_event("workflow", term_event, summary, {"errors": run_errors})
-        
-        # 3. Clean up memory queue after a short delay so subscribers can drain terminal event
+        run_logger.log_event("workflow", term_event, summary, {"errors": run_errors, "budget": usage})
+
+        # Let SSE subscribers drain the terminal event before dropping the queue.
         await asyncio.sleep(5)
         cleanup_sse_queue(run_id)
+
 
 # ── REST Endpoints ────────────────────────────────────────────────────────────
 
@@ -149,6 +178,21 @@ async def trigger_research(
         "run_id": run_id,
         "status": "running",
     }
+
+@router.post("/resume/{run_id}", status_code=status.HTTP_202_ACCEPTED)
+async def resume_research(run_id: str, session: AsyncSession = Depends(get_session)) -> dict[str, str]:
+    """Resume a failed or cancelled run from its last checkpoint; finished steps are not redone."""
+    run = await session.get(ResearchRunModel, run_id)
+    if run is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Research run ID '{run_id}' not found.")
+    if run_id in _ACTIVE_TASKS or run.status == "running":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Run is still running.")
+    if run.status == "completed":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Run already completed.")
+    task = asyncio.create_task(_run_research_graph(run_id, run.user_id, run.watchlist_id, resume=True))
+    _ACTIVE_TASKS[run_id] = task
+    return {"run_id": run_id, "status": "running"}
+
 
 @router.post("/cancel/{run_id}")
 async def cancel_research(run_id: str) -> dict[str, str]:
@@ -383,8 +427,13 @@ async def create_schedule(
     user_id: str = settings.default_user_id,
     session: AsyncSession = Depends(get_session)
 ) -> dict[str, Any]:
-    """Create a scheduled run."""
-    from app.research.scheduler import register_schedule_job
+    """Create a scheduled run. The worker picks it up within a minute."""
+    from app.research.scheduler import parse_cron
+
+    try:
+        parse_cron(cron_expression)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"Invalid cron expression: {exc}") from exc
     db_sched = ResearchScheduleModel(
         user_id=user_id,
         cron_expression=cron_expression,
@@ -393,9 +442,6 @@ async def create_schedule(
     session.add(db_sched)
     await session.commit()
     await session.refresh(db_sched)
-    
-    # Dynamically register job in APScheduler
-    register_schedule_job(db_sched.id, db_sched.cron_expression, db_sched.user_id, db_sched.watchlist_id)
     
     return {
         "id": db_sched.id,
@@ -412,8 +458,8 @@ async def list_schedules(
 ) -> dict[str, list[dict]]:
     """List active scheduled runs with Next Run Time & Watchlist metadata."""
     from app.models import WatchlistModel
-    from app.research.scheduler import scheduler
-    
+    from app.research.scheduler import next_fire_time
+
     stmt = select(ResearchScheduleModel).where(ResearchScheduleModel.user_id == user_id)
     res = await session.execute(stmt)
     schedules = res.scalars().all()
@@ -425,8 +471,8 @@ async def list_schedules(
     
     result = []
     for s in schedules:
-        job = scheduler.get_job(s.id)
-        next_run_time = job.next_run_time.isoformat() if (job and job.next_run_time) else None
+        nxt = next_fire_time(s.cron_expression) if s.is_active else None
+        next_run_time = nxt.isoformat() if nxt else None
         
         result.append({
             "id": s.id,
@@ -446,9 +492,6 @@ async def delete_schedule(
     session: AsyncSession = Depends(get_session)
 ) -> dict[str, str]:
     """Delete a scheduled run."""
-    from app.research.scheduler import unregister_schedule_job
-    unregister_schedule_job(schedule_id)
-    
     stmt = delete(ResearchScheduleModel).where(ResearchScheduleModel.id == schedule_id)
     await session.execute(stmt)
     await session.commit()

@@ -41,8 +41,8 @@ def test_triage_plans_follow_ups_only_for_insufficient_evidence(monkeypatch):
     monkeypatch.setattr(triage, "_generate_follow_up", gen)
     monkeypatch.setattr(triage, "get_run_logger", lambda _: MagicMock())
     pack = lambda t: SimpleNamespace(ticker=t, items=[])  # noqa: E731
-    out = asyncio.run(triage.evidence_triage({"run_id": "t", "ticker_evidence": {"GOOD": pack("GOOD"), "THIN": pack("THIN")}}))
-    assert out["follow_up_queries"] == {"THIN": ["q1"]}
+    assert asyncio.run(triage.plan_follow_ups("t", "GOOD", pack("GOOD"))) == []
+    assert asyncio.run(triage.plan_follow_ups("t", "THIN", pack("THIN"))) == ["q1"]
 
 
 def test_fallback_top_picks_reads_dict_recs_and_orders_by_confidence():

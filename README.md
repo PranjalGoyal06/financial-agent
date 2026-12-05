@@ -59,6 +59,21 @@ Start the backend API:
 .venv/bin/uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
+Scheduled research runs in a separate worker process (it runs nothing until
+you create a schedule). Start it in another terminal if you use schedules:
+
+```bash
+cd backend && ../.venv/bin/python -m app.worker
+```
+
+For a single-process setup, set `SCHEDULER_IN_WEB=true` in `.env` instead.
+One-off runs from the command line (handy for a system cron):
+
+```bash
+cd backend && ../.venv/bin/python -m app.cli research [--watchlist ID]
+cd backend && ../.venv/bin/python -m app.cli resume RUN_ID
+```
+
 In another terminal, start the frontend:
 
 ```bash
@@ -86,6 +101,8 @@ npm run build
 ## Useful URLs
 
 - Frontend: `http://127.0.0.1:5173/`
-- Backend health: `http://127.0.0.1:8000/health`
-- Portfolio: `http://127.0.0.1:8000/portfolio`
+- Backend health: `http://127.0.0.1:8000/api/v1/health`
+- API docs: `http://127.0.0.1:8000/docs` (every route lives under `/api/v1`)
+- Model catalog: `http://127.0.0.1:8000/api/v1/models`
+- Portfolio: `http://127.0.0.1:8000/api/v1/portfolio`
 - Chroma: `http://127.0.0.1:8001/`

@@ -70,15 +70,16 @@ class TickerSynthesis(BaseModel):
     frontier_judgment_unavailable: bool = Field(default=False)
 
 
-class FrontierTickerSynthesis(TickerSynthesis):
-    """Output of the frontier CIO judgment step."""
-    
+class CioDelta(BaseModel):
+    """The CIO step's verdict: only the fields it may change, not a rewritten thesis."""
+
+    recommendation: Literal[
+        "buy", "add", "hold", "reduce", "sell", "strong_sell", "watch", "no_action", "insufficient_data"
+    ]
+    confidence_score: int = Field(ge=0, le=100, description="Confidence in the recommendation (0-100)")
+    target_price: float | None = Field(default=None, description="12-month target price (INR), or null")
     what_changed_and_why: str = Field(
-        description="Explicitly state what you changed from the analyst's revised thesis (recommendation, confidence, or neither) and why."
-    )
-    prior_reconciliation_note: str | None = Field(
-        default=None,
-        description="Explicitly state whether you maintain, upgrade, or downgrade vs. prior research and why, if applicable."
+        description="What you changed from the analyst's thesis (recommendation, confidence, target, or nothing) and why, citing [id]s."
     )
 
 
