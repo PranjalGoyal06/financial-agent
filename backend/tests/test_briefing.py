@@ -1,6 +1,7 @@
-import pytest
-from datetime import datetime, timezone, timedelta
-from app.briefing.service import _get_relative_time_string, _get_vix_tier, _get_market_closed_time
+from datetime import datetime, timedelta, timezone
+
+from app.briefing.service import _get_relative_time_string, _get_vix_tier
+
 
 def test_get_relative_time_string():
     now = datetime.now(timezone.utc)

@@ -1,13 +1,15 @@
-from langgraph.graph import StateGraph, START, END
-from app.create_artifact.state import CreateArtifactState
+from langgraph.graph import END, START, StateGraph
+
 from app.create_artifact.nodes import (
-    interpret_request_node,
     gather_evidence_node,
     generate_content_node,
-    validate_citations_node,
+    interpret_request_node,
     persist_file_node,
-    render_card_node
+    render_card_node,
+    validate_citations_node,
 )
+from app.create_artifact.state import CreateArtifactState
+
 
 def should_gather_evidence(state: CreateArtifactState):
     intent = state.get("intent")

@@ -1,4 +1,5 @@
 import os
+
 from tavily import TavilyClient
 
 # Ensure TAVILY_API_KEY is in your environment

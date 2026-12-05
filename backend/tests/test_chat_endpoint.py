@@ -162,7 +162,6 @@ async def test_stream_chat_events_stops_on_client_disconnect() -> None:
     """Verify that stream_chat_events halts streaming when client disconnects."""
     from app.main import stream_chat_events
     from app.schemas import ChatRequest
-    import pytest
 
     events_yielded = []
 

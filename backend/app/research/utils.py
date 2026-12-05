@@ -1,6 +1,7 @@
 import asyncio
 from typing import Any, Coroutine
 
+
 async def run_concurrently(tasks: list[Coroutine], execute_async: bool = True, return_exceptions: bool = False) -> list[Any]:
     """Execute a list of tasks either concurrently or sequentially.
     

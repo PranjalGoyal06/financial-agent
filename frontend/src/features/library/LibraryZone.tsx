@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Search, X, Plus, UploadCloud } from 'lucide-react';
-import { marked } from 'marked';
+import { renderMarkdown } from '../../components/Markdown';
 import { ArtifactCard, Artifact, ArtifactType } from './ArtifactCard';
 import './library-styles.css';
 
@@ -263,7 +263,7 @@ export function LibraryZone() {
                 </button>
               </div>
               <div className="preview-content message-content">
-                <div dangerouslySetInnerHTML={{ __html: marked.parse(selectedArtifact.content) as string }} />
+                <div dangerouslySetInnerHTML={{ __html: renderMarkdown(selectedArtifact.content) }} />
               </div>
             </>
           )}

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any
 
@@ -7,12 +8,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-import json
 
 from app.config import settings
 from app.db import get_session
 from app.models import Artifact
-from app.research.store import save_artifact, delete_artifact, rename_artifact
+from app.research.store import delete_artifact, rename_artifact, save_artifact
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/artifacts", tags=["Artifacts"])

@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from langgraph.graph import END, START, StateGraph
 
-from app.compare.state import CompareState
 from app.compare.nodes import (
-    parse_input_node,
+    audit_persist_node,
     fetch_data_node,
     generate_comparison_node,
-    audit_persist_node,
+    parse_input_node,
 )
+from app.compare.state import CompareState
+
 
 def build_compare_graph() -> StateGraph:
     """Build and compile the /compare StateGraph."""

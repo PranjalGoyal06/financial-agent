@@ -1,11 +1,11 @@
 import asyncio
 import json
 import logging
-from typing import Any, cast
 from datetime import datetime, timezone
+from typing import cast
 
-from pydantic import BaseModel, Field
 from langchain_core.prompts import ChatPromptTemplate
+from pydantic import BaseModel, Field
 
 from app.evidence.schemas import EvidenceItem, EvidencePack
 from app.llm.provider import get_structured_model
@@ -14,13 +14,12 @@ from app.market_data.provider import (
     TickerNotFoundError,
     YFinanceProvider,
 )
-from app.quant.lib import compute_all_metrics, compute_correlation_matrix
+from app.quant.lib import compute_all_metrics
+from app.research.logger import get_run_logger
 from app.research.state import ResearchState
 from app.research.store import search_prior_artifacts
-from app.search.client import search as search_tavily
-from app.ta.lib import compute_rsi, compute_sma
-from app.research.logger import get_run_logger
 from app.research.utils import run_concurrently
+from app.search.client import search as search_tavily
 
 logger = logging.getLogger(__name__)
 _provider = YFinanceProvider()
@@ -146,7 +145,7 @@ async def collect_macro_sector(state: ResearchState) -> dict:
     sector_evidence = {sector: pack for sector, pack in sector_results}
 
     logger.info("Collect Macro/Sector complete | %d sectors processed", len(sector_evidence))
-    run_logger.log_debug("collect_macro_sector", f"Collect Macro/Sector processing complete", {
+    run_logger.log_debug("collect_macro_sector", "Collect Macro/Sector processing complete", {
         "macro_items_count": len(macro_pack.items),
         "sectors_processed": list(sector_evidence.keys()),
         "errors": errors

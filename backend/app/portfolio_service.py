@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-from collections import defaultdict
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any
 
@@ -14,6 +13,7 @@ from app.models import (
     PortfolioModel,
     UserModel,
 )
+from app.portfolio.fifo import match_fifo
 from app.portfolio_parser import CsvFieldError, parse_portfolio_csv
 
 
@@ -56,73 +56,43 @@ async def replace_portfolio_from_csv(
             delete(HoldingModel).where(HoldingModel.portfolio_id == portfolio.id)
         )
         
-        # Sort holdings chronologically for FIFO
-        trades = sorted(
-            result.holdings,
-            key=lambda x: (x.trade_date or date.min, x.order_execution_time or datetime.min)
-        )
-        
-        realized_pnl = Decimal("0.0")
-        
-        # canonical_ticker -> list of (quantity, price) lots
-        lots_by_ticker = defaultdict(list)
-        
-        for trade in trades:
-            lots = lots_by_ticker[trade.canonical_ticker]
-            if trade.trade_type == "buy":
-                lots.append({"qty": trade.quantity, "price": trade.price})
-            elif trade.trade_type == "sell":
-                sell_qty = trade.quantity
-                while sell_qty > 0 and lots:
-                    lot = lots[0]
-                    if lot["qty"] <= sell_qty:
-                        sell_qty -= lot["qty"]
-                        realized_pnl += lot["qty"] * (trade.price - lot["price"])
-                        lots.pop(0)
-                    else:
-                        lot["qty"] -= sell_qty
-                        realized_pnl += sell_qty * (trade.price - lot["price"])
-                        sell_qty = Decimal("0.0")
-                        
+        fifo = match_fifo(result.holdings)
+        first_trade = {}
+        for trade in result.holdings:
+            first_trade.setdefault(trade.canonical_ticker, trade)
+
         holding_models = []
-        for trade in trades:
-            if trade.canonical_ticker not in lots_by_ticker:
-                continue
-                
-            lots = lots_by_ticker.pop(trade.canonical_ticker)
-            if not lots:
-                continue
-                
-            total_qty = sum(lot["qty"] for lot in lots)
+        for ticker, lots in fifo.open_lots.items():
+            trade = first_trade[ticker]
+            total_qty = sum((lot.qty for lot in lots), Decimal("0"))
             if total_qty <= 0:
                 continue
-                
-            total_cost = sum(lot["qty"] * lot["price"] for lot in lots)
-            avg_cost = total_cost / total_qty
-            
+            total_cost = sum((lot.qty * lot.price for lot in lots), Decimal("0"))
             holding_models.append(
                 HoldingModel(
                     portfolio_id=portfolio.id,
                     import_id=portfolio_import.id,
                     raw_ticker=trade.raw_ticker,
-                    canonical_ticker=trade.canonical_ticker,
+                    canonical_ticker=ticker,
                     exchange=trade.exchange,
                     asset_class=_infer_asset_class(trade.isin),
                     quantity=total_qty,
-                    avg_cost=avg_cost,
+                    avg_cost=total_cost / total_qty,
                     currency="INR",
-                    purchase_date=trade.trade_date,
+                    # Oldest lot still held, not the first trade ever made.
+                    purchase_date=lots[0].trade_date,
                 )
             )
 
         session.add_all(holding_models)
-        portfolio.realized_pnl = realized_pnl
+        portfolio.realized_pnl = fifo.realized_pnl
         portfolio.updated_at = datetime.now(timezone.utc)
 
     return {
         "import_id": portfolio_import.id,
         "imported_count": len(result.holdings),
         "holdings": [_holding_response(holding) for holding in holding_models],
+        "warnings": fifo.warnings,
     }
 
 

@@ -1,14 +1,12 @@
 from __future__ import annotations
 
-import asyncio
 import json
 
 from langchain_core.tools import tool
 
 from app.config import settings
 from app.db import AsyncSessionLocal
-from app.watchlist.service import list_watchlists, get_watchlist
-
+from app.watchlist.service import get_watchlist, list_watchlists
 
 _LIST_DESC = (
     "List all available watchlists for the user. Returns a JSON array of "

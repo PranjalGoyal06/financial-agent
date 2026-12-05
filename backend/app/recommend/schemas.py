@@ -1,5 +1,6 @@
 from pydantic import BaseModel, Field
 
+
 class RecommendIntent(BaseModel):
     ticker: str = Field(..., description="The stock ticker symbol the user wants a recommendation for. (e.g. HDFCBANK, RELIANCE)")
 

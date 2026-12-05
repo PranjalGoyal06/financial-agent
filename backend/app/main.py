@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from collections.abc import AsyncIterator
@@ -12,30 +13,28 @@ from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile, 
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from langchain_core.messages import HumanMessage
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
-import asyncio
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.artifacts.router import router as artifacts_router
+from app.briefing.router import router as briefing_router
+from app.chat.router import router as chat_router
 from app.config import settings
 from app.db import get_session, init_db
 from app.graph import get_agent
+from app.market_data.provider import YFinanceProvider
 from app.market_data.router import router as market_data_router
+from app.models import ChatMessageModel
+from app.portfolio.lib import get_ticker_recommendation
 from app.portfolio_service import (
     PortfolioValidationError,
     get_portfolio,
     replace_portfolio_from_csv,
 )
-from app.portfolio.lib import get_ticker_recommendation
-from app.market_data.provider import YFinanceProvider
-from app.market_data.schemas import MarketQuote
 from app.research.router import router as research_router
-from app.briefing.router import router as briefing_router
-from app.search.stocks_router import router as stocks_router
-from app.artifacts.router import router as artifacts_router
-from app.watchlist.router import router as watchlist_router
-from app.chat.router import router as chat_router
-from app.models import ChatMessageModel
 from app.schemas import ChatHealthResponse, ChatRequest, ServiceStatus
+from app.search.stocks_router import router as stocks_router
+from app.watchlist.router import router as watchlist_router
 
 
 @asynccontextmanager
@@ -160,8 +159,10 @@ async def stream_chat_events(
     raw_request: Request | None = None,
 ) -> AsyncIterator[str]:
     import uuid
+
     from sqlalchemy.future import select
-    from app.models import ChatSessionModel, ChatMessageModel
+
+    from app.models import ChatSessionModel
     
     current_thread_id = request.thread_id or str(uuid.uuid4())
 
@@ -203,6 +204,7 @@ async def stream_chat_events(
 
     if is_compare:
         import uuid
+
         from app.compare.graph import compare_agent
         
         req_id = str(uuid.uuid4())
@@ -215,6 +217,7 @@ async def stream_chat_events(
         }
     elif is_create_artifact:
         import uuid
+
         from app.create_artifact.graph import create_artifact_graph
         
         req_id = str(uuid.uuid4())
@@ -227,6 +230,7 @@ async def stream_chat_events(
         }
     elif is_recommend:
         import uuid
+
         from app.recommend.graph import recommend_agent
         
         req_id = str(uuid.uuid4())
@@ -385,6 +389,15 @@ async def stream_chat_events(
 
 # ── Endpoints ──────────────────────────────────────────────────────────────────
 
+def _safe_error(exc: Exception) -> str:
+    """Describe a failed health check without echoing URLs, headers or secrets."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"HTTP {exc.response.status_code}"
+    if isinstance(exc, ValueError):
+        return str(exc)
+    return type(exc).__name__
+
+
 _health_cache: dict[str, Any] = {"status": "healthy", "checks": {}, "timestamp": 0.0}
 HEALTH_CACHE_TTL = 10.0
 
@@ -408,7 +421,7 @@ async def health(session: AsyncSession = Depends(get_session)) -> ChatHealthResp
         await asyncio.wait_for(session.execute(text("SELECT 1")), timeout=2.0)
         checks["database"] = ServiceStatus(ok=True, latency_ms=round((time.perf_counter()-t0)*1000, 2))
     except Exception as e:
-        checks["database"] = ServiceStatus(ok=False, latency_ms=round((time.perf_counter()-t0)*1000, 2), message=str(e))
+        checks["database"] = ServiceStatus(ok=False, latency_ms=round((time.perf_counter()-t0)*1000, 2), message=_safe_error(e))
 
     # 2. ChromaDB
     t0 = time.perf_counter()
@@ -418,7 +431,7 @@ async def health(session: AsyncSession = Depends(get_session)) -> ChatHealthResp
             res.raise_for_status()
             checks["chroma"] = ServiceStatus(ok=True, latency_ms=round((time.perf_counter()-t0)*1000, 2))
     except Exception as e:
-        checks["chroma"] = ServiceStatus(ok=False, latency_ms=round((time.perf_counter()-t0)*1000, 2), message=str(e))
+        checks["chroma"] = ServiceStatus(ok=False, latency_ms=round((time.perf_counter()-t0)*1000, 2), message=_safe_error(e))
 
     # 3. LLM Provider
     t0 = time.perf_counter()
@@ -433,7 +446,10 @@ async def health(session: AsyncSession = Depends(get_session)) -> ChatHealthResp
             elif provider == "gemini":
                 if not settings.gemini_api_key:
                     raise ValueError("Gemini API key not set")
-                res = await client.get(f"https://generativelanguage.googleapis.com/v1beta/models?key={settings.gemini_api_key}")
+                res = await client.get(
+                    "https://generativelanguage.googleapis.com/v1beta/models",
+                    headers={"x-goog-api-key": settings.gemini_api_key},
+                )
                 res.raise_for_status()
             elif provider == "ollama_cloud":
                 if not settings.ollama_cloud_base_url:
@@ -447,7 +463,7 @@ async def health(session: AsyncSession = Depends(get_session)) -> ChatHealthResp
                 raise ValueError("Unknown provider")
             checks["llm_provider"] = ServiceStatus(ok=True, latency_ms=round((time.perf_counter()-t0)*1000, 2), provider=provider)
     except Exception as e:
-        checks["llm_provider"] = ServiceStatus(ok=False, latency_ms=round((time.perf_counter()-t0)*1000, 2), provider=provider, message=str(e))
+        checks["llm_provider"] = ServiceStatus(ok=False, latency_ms=round((time.perf_counter()-t0)*1000, 2), provider=provider, message=_safe_error(e))
 
     # Evaluate tri-state
     is_db_ok = checks["database"].ok
@@ -500,23 +516,11 @@ _quote_provider = YFinanceProvider()
 
 from app.market_data.provider import normalize_ticker_symbol
 
+
 def _to_yf_symbol(ticker: str, exchange: str | None = None) -> str:
     # We ignore exchange for now because normalize_ticker_symbol handles Indian market suffixes
     # and aliases correctly, along with index prefixes like ^.
     return normalize_ticker_symbol(ticker)
-
-
-def _get_sparkline(yf_symbol: str) -> list[float]:
-    try:
-        t = yf.Ticker(yf_symbol)
-        df = t.history(period="5d")
-        if df is not None and not df.empty:
-            closes = df["Close"].dropna().tolist()
-            return [round(float(c), 2) for c in closes]
-    except Exception as e:
-        import traceback
-        print(f"Sparkline error for {yf_symbol}: {e}\n{traceback.format_exc()}")
-    return []
 
 
 def _fetch_sparkline_real(yf_symbol: str) -> list[float]:

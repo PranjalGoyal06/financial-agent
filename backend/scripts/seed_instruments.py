@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.config import settings
-from app.db import Base, AsyncSessionLocal
+from app.db import AsyncSessionLocal
 from app.models import InstrumentModel
 
 logging.basicConfig(level=logging.INFO)

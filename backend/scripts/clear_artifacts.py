@@ -6,10 +6,10 @@ import sys
 # Ensure app is in path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from sqlalchemy import delete
 from app.db import AsyncSessionLocal
 from app.models import Artifact
-from app.research.store import _client, COLLECTION_NAME
+from app.research.store import COLLECTION_NAME, _client
+from sqlalchemy import delete
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

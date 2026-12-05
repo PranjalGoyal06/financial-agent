@@ -1,17 +1,16 @@
 import asyncio
-import re
 import json
-from datetime import datetime, timezone
+import re
 from typing import Any
-from langchain_core.runnables import RunnableConfig
 
 from app.db import get_session
-from app.models import AuditEventModel
 from app.llm.provider import get_structured_model
 from app.market_data.provider import YFinanceProvider
+from app.models import AuditEventModel
 from app.portfolio.lib import get_ticker_recommendation
-from app.recommend.state import RecommendState
 from app.recommend.schemas import RecommendationCard, RecommendEnvelope, RecommendIntent
+from app.recommend.state import RecommendState
+from langchain_core.runnables import RunnableConfig
 
 _provider = YFinanceProvider()
 

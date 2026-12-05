@@ -1,5 +1,6 @@
 import re
 
+
 def parse_chips(msg: str):
     chip_matches = re.findall(r"[\$@]([A-Z0-9.]+)", msg)
     seen = set()

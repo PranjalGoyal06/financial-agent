@@ -114,12 +114,14 @@ class SequentialToolNode(ToolNode):
 # ── Agent factory ──────────────────────────────────────────────────────────────
 
 
-from langchain_core.messages.utils import trim_messages, count_tokens_approximately
-from langgraph.checkpoint.base import BaseCheckpointSaver
-from langgraph.graph.message import add_messages
 from typing import Annotated
+
+from langchain_core.messages.utils import count_tokens_approximately, trim_messages
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.message import add_messages
 from typing_extensions import TypedDict
-from langgraph.graph import START, END, StateGraph
+
 from app.compare.graph import compare_agent
 from app.create_artifact.graph import create_artifact_graph
 from app.recommend.graph import recommend_agent

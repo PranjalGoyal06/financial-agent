@@ -1,7 +1,8 @@
 from typing import TypedDict
-from langchain_core.messages import AnyMessage
 
 from app.recommend.schemas import RecommendEnvelope
+from langchain_core.messages import AnyMessage
+
 
 class RecommendState(TypedDict):
     messages: list[AnyMessage]

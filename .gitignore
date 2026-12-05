@@ -1,4 +1,12 @@
-.*
+.DS_Store
+.venv/
+.mypy_cache/
+.ruff_cache/
+.idea/
+.vscode/
+.claude/
+logs/
+*.log
 __pycache__/
 *.py[cod]
 .pytest_cache/

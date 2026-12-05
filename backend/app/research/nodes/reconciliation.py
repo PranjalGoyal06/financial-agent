@@ -1,4 +1,3 @@
-import asyncio
 import logging
 
 from langchain_core.prompts import ChatPromptTemplate
@@ -51,6 +50,7 @@ async def _reconcile_ticker(ticker: str, current_synthesis: str) -> tuple[str, s
 
 
 from app.research.logger import get_run_logger
+
 
 async def reconcile_with_prior(state: ResearchState) -> dict:
     """Reconciliation Node: Compares current outputs with prior Chroma artifacts."""

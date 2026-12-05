@@ -1,11 +1,11 @@
-import pytest
-from unittest.mock import AsyncMock, patch
 from datetime import datetime, timezone
+from unittest.mock import AsyncMock, patch
 
+import pytest
+from app.evidence.schemas import EvidenceItem, EvidencePack
 from app.research.graph import build_research_graph
 from app.research.nodes.synthesis import macro_synthesis_node
-from app.research.state import ResearchState
-from app.evidence.schemas import EvidencePack, EvidenceItem
+
 
 def test_build_research_graph_compiles() -> None:
     """Verify that the deep research StateGraph compiles and all edges are valid."""

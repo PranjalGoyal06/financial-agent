@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from typing import Any
-from typing_extensions import TypedDict
+
 from langchain_core.messages import AnyMessage
+from typing_extensions import TypedDict
 
 from app.compare.schemas import CardEnvelope
 

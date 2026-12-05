@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import logging
 import json
+import logging
 from datetime import datetime, timezone
-from typing import Literal, Any
+from typing import Any, Literal
 
 import chromadb
 from chromadb.utils.embedding_functions import DefaultEmbeddingFunction
@@ -18,14 +18,23 @@ logger = logging.getLogger(__name__)
 # Single collection name for all artifacts
 COLLECTION_NAME = "artifacts"
 
-# Initialize Chroma HttpClient client using settings
-_client = chromadb.HttpClient(host=settings.chroma_host, port=settings.chroma_port)
-_embedding_fn = DefaultEmbeddingFunction()
+_client: Any = None
+_embedding_fn: Any = None
+
+
+def _get_client() -> Any:
+    """Create the Chroma client on first use so importing the app never needs Chroma."""
+    global _client, _embedding_fn
+    if _client is None:
+        _client = chromadb.HttpClient(host=settings.chroma_host, port=settings.chroma_port)
+        _embedding_fn = DefaultEmbeddingFunction()
+    return _client
 
 
 def get_collection():
     """Get or create the artifacts Chroma collection."""
-    return _client.get_or_create_collection(
+    client = _get_client()
+    return client.get_or_create_collection(
         name=COLLECTION_NAME,
         embedding_function=_embedding_fn,
     )

@@ -1,21 +1,22 @@
 import asyncio
-import re
 import json
+import re
 from datetime import datetime, timezone
 from typing import Any
+
 from langchain_core.runnables import RunnableConfig
 
+from app.compare.schemas import CardEnvelope, ComparisonCard, ComparisonIntent
+from app.compare.state import CompareState
 from app.db import get_session
-from app.models import AuditEventModel
 from app.llm.provider import get_structured_model
 from app.market_data.provider import YFinanceProvider
 from app.market_data.tools import (
-    get_quote_tool,
-    get_historical_data_tool,
     get_fundamentals_tool,
+    get_historical_data_tool,
+    get_quote_tool,
 )
-from app.compare.state import CompareState
-from app.compare.schemas import ComparisonIntent, ComparisonCard, CardEnvelope
+from app.models import AuditEventModel
 
 _provider = YFinanceProvider()
 

@@ -9,10 +9,11 @@ from pydantic import BaseModel, Field
 
 from app.evidence.lib import validate_citations
 from app.llm.provider import get_structured_model
+from app.market_data.provider import normalize_ticker_symbol
+from app.research.logger import get_run_logger
 from app.research.prompts.macro import get_macro_messages
 from app.research.prompts.portfolio import get_portfolio_messages
 from app.research.prompts.sector import get_sector_messages
-from app.research.prompts.ticker import get_ticker_messages
 from app.research.schemas import (
     MacroSynthesis,
     PortfolioSynthesis,
@@ -20,9 +21,7 @@ from app.research.schemas import (
     TickerSynthesis,
 )
 from app.research.state import ResearchState
-from app.research.logger import get_run_logger
 from app.research.utils import run_concurrently
-from app.market_data.provider import normalize_ticker_symbol
 
 logger = logging.getLogger(__name__)
 
@@ -126,7 +125,9 @@ async def sector_synthesis_node(state: ResearchState) -> dict:
 
 
 from langchain_core.prompts import ChatPromptTemplate
+
 from app.research.schemas import FrontierTickerSynthesis
+
 
 class _DraftCritique(BaseModel):
     weaknesses: list[str] = Field(description="List of weak points in the draft thesis.")
@@ -148,9 +149,10 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
         if sec_synth:
             sector_summary = sec_synth.analysis_markdown
 
+    from sqlalchemy import select
+
     from app.db import AsyncSessionLocal
     from app.models import InstrumentModel
-    from sqlalchemy import select
 
     metadata_text = "Metadata not available."
     try:
@@ -332,10 +334,13 @@ async def ticker_synthesis_node(state: ResearchState) -> dict:
     return result
 
 
-from app.evidence.schemas import EvidencePack, EvidenceItem
 from datetime import datetime, timezone
+
 import yfinance as yf
+
+from app.evidence.schemas import EvidenceItem, EvidencePack
 from app.quant.lib import compute_correlation_matrix
+
 
 async def portfolio_synthesis_node(state: ResearchState) -> dict:
     """CIO Node: Synthesize macro, sector, ticker outputs, and correlation matrices."""

@@ -1,14 +1,14 @@
 from __future__ import annotations
 
-from langgraph.graph import END, START, StateGraph
-
-from app.recommend.state import RecommendState
 from app.recommend.nodes import (
-    parse_input_node,
+    audit_persist_node,
     fetch_data_node,
     generate_card_node,
-    audit_persist_node,
+    parse_input_node,
 )
+from app.recommend.state import RecommendState
+from langgraph.graph import END, START, StateGraph
+
 
 def build_recommend_graph() -> StateGraph:
     """Build and compile the /recommend StateGraph."""

@@ -4,7 +4,9 @@ import asyncio
 import json
 
 from langchain_core.tools import ToolException, tool
+from sqlalchemy import select
 
+from app.db import AsyncSessionLocal
 from app.market_data.provider import (
     ProviderError,
     TickerNotFoundError,
@@ -12,9 +14,7 @@ from app.market_data.provider import (
 )
 from app.market_data.resolver import resolve_asset
 from app.market_data.schemas import HistoricalDataResponse, MarketQuote
-from app.db import AsyncSessionLocal
 from app.models import InstrumentModel
-from sqlalchemy import select
 
 # Singleton provider — same as the one used by the router.
 _provider = YFinanceProvider()

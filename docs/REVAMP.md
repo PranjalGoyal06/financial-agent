@@ -1,6 +1,6 @@
 # Revamp tracker
 
-This is the working list for the revamp on the `revamp` branch. Each step is sized to fit one scheduled work session, which runs about every five hours. A step counts as done only when its tests pass and the commit is pushed. Mark a step `[x]` in the same commit that finishes it.
+This is the working list for the revamp on the `revamp` branch. Pranjal's budget is at most four work cycles, each about five hours apart. Cycle 1 covers Phases 0 and 1, cycle 2 covers Phase 2, cycle 3 covers Phase 3, and cycle 4 covers Phase 4 plus the Phase 5 basics, followed by a final end-to-end test and a notification. Only work in this plan gets done; new ideas go in docs/IDEAS.md. Each milestone is tested end to end against cloud LLMs only, with no local inference. A step counts as done only when its tests pass and the commit is pushed.
 
 The plan and its rationale are in the review doc: https://claude.ai/artifact/PQJ5ow85QsjS2YX39pDwqJ
 
@@ -8,12 +8,13 @@ The plan and its rationale are in the review doc: https://claude.ai/artifact/PQJ
 - [x] 0. Commit the CHANGES.md diagnostics. Create and push the `revamp` branch, push `backup/reactive-reasoning`, and push the `archive/*` tags. PR #1 and `origin/dev` are left untouched.
 
 ## Phase 1: make it boot and testable
-- [ ] 1a. Add apscheduler and pin chromadb. Create the Chroma client lazily. Fix `.gitignore` and add `.env.example`. Remove the API key from `/api/health`. Sanitize rendered markdown with DOMPurify.
-- [ ] 1b. Give the tests an isolated database so they stop wiping `market_snapshots`. Add a CI workflow that runs ruff and pytest.
-- [ ] 1c. Adopt Alembic with a baseline migration and remove the ad-hoc ALTER in `init_db`.
-- [ ] 1d. Write unit tests for quant/lib, ta/lib and FIFO (sells, oversells, splits), checked against hand-computed values.
+- [x] 1a. Add apscheduler and pin chromadb. Create the Chroma client lazily. Fix `.gitignore` and add `.env.example`. Remove the API key from `/api/health`. Sanitize rendered markdown with DOMPurify.
+- [x] 1b. Give the tests an isolated database so they stop wiping `market_snapshots`. Add a CI workflow that runs ruff and pytest.
+- [x] 1c. Adopt Alembic with a baseline migration and remove the ad-hoc ALTER in `init_db`.
+- [x] 1d. Write unit tests for quant/lib, ta/lib and FIFO (sells, oversells, splits), checked against hand-computed values.
 
 ## Phase 2: fix the silent wrong answers
+- [ ] 2.0. Upgrade to LangChain 1.x and langchain-google-genai 3.x. Gemini 3 tool calls fail with a missing `thought_signature` error on 2.1.12, which breaks chat on the default model. Found in the cycle 1 end-to-end test.
 - [ ] 2a. Fix the correlation input, the triage inversion, spillover ordering (or delete spillover), the /recommend quote keys, the fallback top_picks and the precedence bugs. Add a regression test for each.
 - [ ] 2b. Make the Gemini pacing opt-in and limit it to research. Scope the circuit breaker to a single run.
 - [ ] 2c. Make citation validation blocking, and put the full metrics into the evidence as separate citable items.
@@ -36,5 +37,6 @@ The plan and its rationale are in the review doc: https://claude.ai/artifact/PQJ
 - [ ] 4d. Port Portfolio, Briefing, Watchlists, Library and Settings, and delete the old CSS.
 - [ ] 4e. Add ESLint, Prettier and Vitest, plus a frontend CI job.
 
-## Phase 5: treat it as an ML system (after the "ready for features" check-in)
-- Build an eval harness, and log recommendations so their calibration can be scored.
+## Phase 5: treat it as an ML system (basics in cycle 4)
+- [ ] 5a. Log every recommendation with its date and price so it can be scored later.
+- [ ] 5b. Build a small eval harness over cached evidence: citation precision, schema validity, and run-to-run agreement.

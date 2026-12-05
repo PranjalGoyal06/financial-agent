@@ -1,6 +1,5 @@
 import asyncio
 import logging
-from datetime import datetime
 from typing import Any
 
 import pandas as pd
@@ -172,6 +171,7 @@ async def _grade_candidate(candidate: dict, model_callable, run_logger) -> dict 
 
 
 from app.research.logger import get_run_logger
+
 
 async def discover_screen(state: ResearchState) -> dict:
     """Discovery Node: Identifies promising off-watchlist candidates."""

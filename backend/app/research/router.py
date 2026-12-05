@@ -3,23 +3,34 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-from sqlalchemy import select, delete, desc
+from sqlalchemy import delete, desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.db import get_session, AsyncSessionLocal
-from app.models import Artifact, ResearchRunModel, ResearchRunEventModel, ResearchScheduleModel, utc_now
+from app.db import AsyncSessionLocal, get_session
+from app.models import (
+    Artifact,
+    ResearchRunEventModel,
+    ResearchRunModel,
+    ResearchScheduleModel,
+    utc_now,
+)
 from app.portfolio.lib import get_ticker_recommendation
 from app.research.graph import build_research_graph
+from app.research.logger import (
+    cleanup_sse_queue,
+    get_new_sse_queue,
+    get_run_logger,
+    remove_sse_queue,
+)
 from app.watchlist.service import get_watchlist
-from app.research.logger import get_run_logger, get_new_sse_queue, cleanup_sse_queue, remove_sse_queue
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/research", tags=["Research"])
@@ -160,8 +171,8 @@ async def get_run_status(run_id: str, session: AsyncSession = Depends(get_sessio
 @router.get("/logs/{run_id}")
 async def get_run_logs(run_id: str, node: str | None = None):
     """Retrieve Tier-2 granular JSONL logs for a run."""
-    import os
     import asyncio
+    import os
     
     log_dir = "logs/runs"
     filepath = os.path.join(log_dir, f"{run_id}.jsonl")
@@ -390,8 +401,8 @@ async def list_schedules(
     session: AsyncSession = Depends(get_session)
 ) -> dict[str, list[dict]]:
     """List active scheduled runs with Next Run Time & Watchlist metadata."""
-    from app.research.scheduler import scheduler
     from app.models import WatchlistModel
+    from app.research.scheduler import scheduler
     
     stmt = select(ResearchScheduleModel).where(ResearchScheduleModel.user_id == user_id)
     res = await session.execute(stmt)

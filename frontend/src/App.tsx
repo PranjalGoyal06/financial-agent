@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { marked } from "marked";
+import { Markdown } from "./components/Markdown";
 import { User, Sparkles, Copy, Check } from "lucide-react";
 import { BriefingZone } from "./BriefingZone";
 import { PortfolioZone } from "./PortfolioZone";
@@ -28,12 +28,6 @@ import { ChatLayout } from "./pages/ChatLayout";
 
 // ── Markdown ───────────────────────────────────────────────────────────────────
 
-function Markdown({ content }: { content: string }) {
-  const rawHtml = marked.parse(content, { async: false }) as string;
-  return (
-    <div className="message-content" dangerouslySetInnerHTML={{ __html: rawHtml }} />
-  );
-}
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 

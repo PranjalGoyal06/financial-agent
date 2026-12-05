@@ -1,8 +1,12 @@
-import asyncio, sys, os
+import asyncio
+import os
+import sys
+
 sys.path.insert(0, os.path.join(os.path.abspath('.'), 'backend'))
 from app.db import AsyncSessionLocal
 from app.models import InstrumentModel
-from sqlalchemy import select, func
+from sqlalchemy import func, select
+
 
 async def main():
     async with AsyncSessionLocal() as session:

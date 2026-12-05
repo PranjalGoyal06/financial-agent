@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, FormEvent, ChangeEvent } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { marked } from "marked";
+import { Markdown } from "../components/Markdown";
 import { User, Sparkles, Square } from "lucide-react";
 import { ChatComposer } from "../components/ChatComposer";
 import { ToolCallGroup, ToolCallBlock } from "../components/ToolCallCard";
@@ -30,10 +30,6 @@ type StreamEvent =
   | { event: "card_render"; data: any }
   | { event: "final"; data: { model: string; timestamp: string } };
 
-function Markdown({ content }: { content: string }) {
-  const rawHtml = marked.parse(content, { async: false }) as string;
-  return <div className="message-content" dangerouslySetInnerHTML={{ __html: rawHtml }} />;
-}
 
 function parseSseEvent(rawEvent: string): StreamEvent | null {
   const eventName = rawEvent.split("\n").find((line) => line.startsWith("event:"))?.slice(6).trim();

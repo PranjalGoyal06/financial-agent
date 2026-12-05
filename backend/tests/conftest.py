@@ -1,15 +1,56 @@
+"""Test configuration.
+
+Tests run against a dedicated database (``scale_finance_test`` by default, or
+``TEST_DATABASE_URL``) so they never touch the development data. The database is
+created on first use. This block must run before any ``app`` import, because the
+engine is built from settings at import time.
+"""
+import os
+
+_DEFAULT_TEST_DB = "postgresql+asyncpg://scale:scale_dev_password@localhost:5432/scale_finance_test"
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", _DEFAULT_TEST_DB)
+
+
+def _ensure_test_database(url: str) -> None:
+    import asyncio
+
+    import asyncpg
+    from sqlalchemy.engine import make_url
+
+    parsed = make_url(url)
+
+    async def _create() -> None:
+        try:
+            conn = await asyncpg.connect(
+                user=parsed.username, password=parsed.password,
+                host=parsed.host, port=parsed.port or 5432, database="postgres",
+            )
+        except Exception:
+            return  # No server reachable: DB-backed tests will fail loudly on their own.
+        try:
+            exists = await conn.fetchval("SELECT 1 FROM pg_database WHERE datname=$1", parsed.database)
+            if not exists:
+                await conn.execute(f'CREATE DATABASE "{parsed.database}"')
+        finally:
+            await conn.close()
+
+    asyncio.run(_create())
+
+
+_ensure_test_database(os.environ["DATABASE_URL"])
+
 import asyncio
 from collections.abc import Generator
 from uuid import uuid4
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import delete
-
 from app.config import settings
 from app.db import AsyncSessionLocal, init_db
 from app.main import app
 from app.models import MarketSnapshotModel, UserModel
+from fastapi.testclient import TestClient
+from sqlalchemy import delete
+
 
 async def _setup_database(user_id: str) -> None:
     async with AsyncSessionLocal() as session:

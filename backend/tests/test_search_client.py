@@ -1,6 +1,8 @@
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
+
 import pytest
-from app.search.client import search, _call_tavily
+from app.search.client import _call_tavily, search
+
 
 @pytest.mark.asyncio
 async def test_search_passes_topic_and_days():

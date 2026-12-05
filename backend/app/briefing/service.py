@@ -22,7 +22,7 @@ from app.briefing.schemas import (
     VixMetric,
 )
 from app.market_data.provider import YFinanceProvider
-from app.models import HoldingModel, PortfolioModel, Artifact
+from app.models import Artifact, HoldingModel, PortfolioModel
 
 logger = logging.getLogger(__name__)
 _provider = YFinanceProvider()

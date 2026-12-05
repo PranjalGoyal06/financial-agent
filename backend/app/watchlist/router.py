@@ -1,17 +1,18 @@
-from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.db import get_session
+
 from app.config import settings
+from app.db import get_session
 from app.watchlist.service import (
-    list_watchlists,
-    get_or_create_portfolio_watchlist,
-    create_watchlist,
-    get_watchlist,
     add_to_watchlist,
+    create_watchlist,
+    delete_watchlist,
+    get_or_create_portfolio_watchlist,
+    get_watchlist,
+    list_watchlists,
     remove_from_watchlist,
     rename_watchlist,
-    delete_watchlist,
 )
 
 router = APIRouter(prefix="/api/watchlists", tags=["watchlists"])

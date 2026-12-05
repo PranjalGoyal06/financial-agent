@@ -1,13 +1,19 @@
+import uuid
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
-from app.db import get_session
-from app.models import ChatSessionModel, ChatMessageModel
-from app.schemas import ChatSessionListResponse, ChatSessionResponse, ChatMessageResponse, ChatSessionUpdateRequest
 from app.config import settings
-import uuid
-from datetime import datetime, timezone
+from app.db import get_session
+from app.models import ChatMessageModel, ChatSessionModel
+from app.schemas import (
+    ChatMessageResponse,
+    ChatSessionListResponse,
+    ChatSessionResponse,
+    ChatSessionUpdateRequest,
+)
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 

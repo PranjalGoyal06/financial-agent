@@ -20,13 +20,14 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.0,<3.0",
     "asyncpg>=0.30,<1.0",
     "alembic>=1.13,<2.0",
-    "chromadb>=0.5,<1.0",
+    "chromadb>=0.5.23,<0.6",
     "yfinance>=0.2,<1.0",
     "httpx>=0.27,<1.0",
     "tenacity>=9.0,<10.0",
     "matplotlib>=3.11.0",
     "tavily-python>=0.5,<1.0",
     "langgraph-checkpoint-postgres>=3.0.5",
+    "apscheduler>=3.10,<4",
 ]
 
 [tool.uv]
@@ -46,6 +47,12 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]
+# Long lines are left to a later `ruff format` pass rather than hand-wrapped.
+# E402 (late imports) is cleaned up during the Phase 3 restructure.
+ignore = ["E501", "E402"]
+
+[tool.ruff.lint.per-file-ignores]
+"backend/migrations/env.py" = ["E402"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

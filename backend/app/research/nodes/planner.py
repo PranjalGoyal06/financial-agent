@@ -9,13 +9,13 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.db import AsyncSessionLocal
+from app.llm.provider import reset_gemini_circuit_breaker
 from app.market_data.provider import normalize_ticker_symbol
 from app.models import InstrumentModel
-from app.research.state import ResearchState
-from app.watchlist.service import get_watchlist
 from app.research.logger import get_run_logger
+from app.research.state import ResearchState
 from app.research.utils import run_concurrently
-from app.llm.provider import reset_gemini_circuit_breaker
+from app.watchlist.service import get_watchlist
 
 logger = logging.getLogger(__name__)
 

@@ -1,6 +1,8 @@
 from typing import Annotated, TypedDict
+
 from langchain_core.messages import BaseMessage
-from app.create_artifact.schemas import ArtifactIntent, ArtifactCard
+
+from app.create_artifact.schemas import ArtifactCard, ArtifactIntent
 
 
 def merge_messages(left: list[BaseMessage], right: list[BaseMessage] | None) -> list[BaseMessage]:

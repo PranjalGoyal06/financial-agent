@@ -1,4 +1,3 @@
-import asyncio
 import logging
 
 from langchain_core.prompts import ChatPromptTemplate
@@ -37,6 +36,7 @@ async def _generate_follow_up(ticker: str, pack_summary: str) -> list[str]:
 
 
 from app.research.logger import get_run_logger
+
 
 async def evidence_triage(state: ResearchState) -> dict:
     """Triage Node: Enforces sufficiency gating and plans follow-up queries."""

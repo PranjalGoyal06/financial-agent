@@ -1,5 +1,5 @@
-import asyncio
 import logging
+
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from sqlalchemy import select
@@ -43,7 +43,7 @@ async def start_scheduler():
     """Initializes APScheduler with active schedules from the database."""
     try:
         async with AsyncSessionLocal() as session:
-            stmt = select(ResearchScheduleModel).where(ResearchScheduleModel.is_active == True)
+            stmt = select(ResearchScheduleModel).where(ResearchScheduleModel.is_active.is_(True))
             res = await session.execute(stmt)
             schedules = res.scalars().all()
             

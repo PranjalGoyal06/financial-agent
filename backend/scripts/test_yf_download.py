@@ -1,5 +1,6 @@
-import yfinance as yf
 import time
+
+import yfinance as yf
 
 # Create dummy tickers
 tickers = [f"{t}.NS" for t in ["RELIANCE", "TCS", "HDFCBANK", "INFY", "ICICIBANK"] * 100]

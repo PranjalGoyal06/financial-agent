@@ -1,10 +1,9 @@
-import os
-from typing import List, Dict, Optional
+from typing import List, Optional
 
-from fastapi import APIRouter, Query, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, or_, func
 
 from app.db import get_session
 from app.models import InstrumentModel
