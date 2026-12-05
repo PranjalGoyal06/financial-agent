@@ -1,3 +1,23 @@
+### [2026-08-23] — Inspected 7 AM Scheduled Research Run Execution Status
+- Investigated non-execution of scheduled research run for 7:00 AM IST.
+- Identified root cause: FastAPI backend (APScheduler runner), frontend dev server, and Docker containers (`scale-finance-postgres`, `scale-finance-chroma`) were offline/stopped.
+- Diagnostic investigation only — no structural code changes.
+
+### [2026-08-21] — Inspected 7 AM Scheduled Research Run Execution Status
+- Investigated non-execution of scheduled research run for 7:00 AM IST.
+- Identified root cause: FastAPI backend (APScheduler runner), frontend dev server, and Docker containers (`scale-finance-postgres`, `scale-finance-chroma`) were offline/stopped.
+- Diagnostic investigation only — no structural code changes.
+
+### [2026-08-19] — Inspected 7 AM Scheduled Research Run Execution Status
+- Investigated non-execution of scheduled research run for 7:00 AM IST.
+- Identified root cause: FastAPI backend (APScheduler runner), frontend dev server, and Docker containers (`scale-finance-postgres`, `scale-finance-chroma`) were offline/stopped.
+- Diagnostic investigation only — no structural code changes.
+
+### [2026-08-10] — Inspected 7 AM Scheduled Research Run Execution Status
+- Investigated non-execution of scheduled research run (Cron: `0 7 * * *`, Schedule ID: `50c191fa-ca81-4067-932b-3beb41b774af`).
+- Identified root cause: Backend FastAPI/APScheduler server was offline and Docker services (`postgres`, `chroma`) were exited.
+- Diagnostic investigation only — no structural code changes.
+
 ### [2026-07-29] — Fixed `NoneType` error in Comparison Generation
 - Handled empty `card` responses in `generate_comparison_node` by throwing a `ValueError`, allowing the graph to return a graceful error payload instead of a hard crash (`AttributeError: 'NoneType' object has no attribute 'tickers'`).
 - Removed explicit instructions from the prompt telling the model to output raw JSON.
