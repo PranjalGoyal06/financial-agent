@@ -264,6 +264,8 @@ class ResearchRunModel(Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="running")
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Sections that failed or were withdrawn during the run ("completed with N failed sections").
+    errors: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default="[]", default=list)
 
 
 class ResearchRunEventModel(Base):

@@ -48,8 +48,8 @@ async def macro_synthesis_node(state: ResearchState) -> dict:
         res = await model.ainvoke(messages)
         if res is None:
             logger.warning("Macro synthesis returned None from LLM model.")
-            run_logger.log_event("macro_synthesis", "node_warning", "Macro synthesis returned empty response. Skipping macro update.")
-            return {}
+            run_logger.log_event("macro_synthesis", "node_error", "Macro synthesis returned an empty response.")
+            return {"errors": ["Macro synthesis returned an empty response"]}
         run_logger.log_debug("macro_synthesis", "LLM response generated", {"res": res.model_dump()})
         res, invalid = await enforce_citations(res, pack, _overview_cited_text)
         if invalid:
@@ -60,9 +60,9 @@ async def macro_synthesis_node(state: ResearchState) -> dict:
         return {"macro_synthesis": res}
     except Exception as exc:
         clean_msg = str(exc).split("\n")[0]
-        logger.warning("Macro synthesis node failed gracefully: %s", clean_msg)
-        run_logger.log_event("macro_synthesis", "node_warning", f"Macro synthesis skipped: {clean_msg}")
-        return {}
+        logger.warning("Macro synthesis node failed: %s", clean_msg)
+        run_logger.log_event("macro_synthesis", "node_error", f"Macro synthesis failed: {clean_msg}")
+        return {"errors": [f"Macro synthesis failed: {clean_msg}"]}
 
 
 # ── 2. Sector Synthesis Node ───────────────────────────────────────────────────
@@ -467,7 +467,8 @@ async def portfolio_synthesis_node(state: ResearchState) -> dict:
         )
         return {
             "portfolio_synthesis": fallback_res,
-            "portfolio_evidence": pack
+            "portfolio_evidence": pack,
+            "errors": [f"Portfolio synthesis fell back to a summary: {clean_msg}"],
         }
 
 

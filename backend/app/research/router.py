@@ -62,6 +62,7 @@ async def _run_research_graph(run_id: str, user_id: str, watchlist_id: str | Non
     run_logger.log_event("workflow", "node_start", f"Starting background deep research run {run_id}")
 
     final_status = "failed"
+    run_errors: list[str] = []
     try:
         initial_state: dict[str, Any] = {
             "run_id": run_id,
@@ -84,7 +85,8 @@ async def _run_research_graph(run_id: str, user_id: str, watchlist_id: str | Non
         }
         # Gemini pacing and the quota circuit breaker are scoped to this run only.
         with gemini_run_guard():
-            await _research_graph.ainvoke(initial_state)
+            final_state = await _research_graph.ainvoke(initial_state)
+        run_errors = list(final_state.get("errors") or [])
         final_status = "completed"
         run_logger.log_event("workflow", "node_complete", f"Background deep research run {run_id} completed successfully")
         logger.info("Background deep research completed successfully | run_id=%s", run_id)
@@ -106,6 +108,7 @@ async def _run_research_graph(run_id: str, user_id: str, watchlist_id: str | Non
                 db_run = res.scalar_one_or_none()
                 if db_run:
                     db_run.status = final_status
+                    db_run.errors = run_errors
                     db_run.completed_at = utc_now()
                     await session.commit()
         except Exception as e:
@@ -118,7 +121,10 @@ async def _run_research_graph(run_id: str, user_id: str, watchlist_id: str | Non
             term_event = "run_cancelled"
         else:
             term_event = "run_failed"
-        run_logger.log_event("workflow", term_event, f"Run {final_status}")
+        summary = f"Run {final_status}"
+        if final_status == "completed" and run_errors:
+            summary += f" with {len(run_errors)} failed section{'s' if len(run_errors) != 1 else ''}"
+        run_logger.log_event("workflow", term_event, summary, {"errors": run_errors})
         
         # 3. Clean up memory queue after a short delay so subscribers can drain terminal event
         await asyncio.sleep(5)
@@ -154,13 +160,12 @@ async def cancel_research(run_id: str) -> dict[str, str]:
     return {"status": "not_running", "message": f"Run {run_id} is not currently active."}
 
 @router.get("/status/{run_id}")
-async def get_run_status(run_id: str, session: AsyncSession = Depends(get_session)) -> dict[str, str]:
-    """Retrieve the status of a triggered deep research run."""
-    stmt = select(ResearchRunModel.status).where(ResearchRunModel.id == run_id)
-    res = await session.execute(stmt)
-    status_val = res.scalar_one_or_none()
-    
-    if status_val is None:
+async def get_run_status(run_id: str, session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
+    """Retrieve the status of a triggered deep research run, with any failed sections."""
+    res = await session.execute(select(ResearchRunModel).where(ResearchRunModel.id == run_id))
+    run = res.scalar_one_or_none()
+
+    if run is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Research run ID '{run_id}' not found.",
@@ -168,7 +173,9 @@ async def get_run_status(run_id: str, session: AsyncSession = Depends(get_sessio
         
     return {
         "run_id": run_id,
-        "status": status_val,
+        "status": run.status,
+        "failed_sections": len(run.errors or []),
+        "errors": run.errors or [],
     }
 
 @router.get("/logs/{run_id}")
