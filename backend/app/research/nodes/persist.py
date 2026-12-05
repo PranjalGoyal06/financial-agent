@@ -6,10 +6,9 @@ from app.db import AsyncSessionLocal
 from app.research.logger import get_run_logger
 from app.research.state import ResearchState
 from app.research.store import save_research_artifact
+from app.research.track_record import fetch_prices, log_recommendations
 
 logger = logging.getLogger(__name__)
-
-
 
 
 async def persist_node(state: ResearchState) -> dict:
@@ -19,7 +18,10 @@ async def persist_node(state: ResearchState) -> dict:
     run_logger.log_event("persist", "node_start", f"Persist Node starting | run_id={run_id}")
     logger.info("Persist Node starting | run_id=%s", run_id)
     
-    saved_counts = {"macro": 0, "sector": 0, "ticker": 0, "portfolio": 0}
+    saved_counts = {"macro": 0, "sector": 0, "ticker": 0, "portfolio": 0, "recommendations_logged": 0}
+    ticker_dict = state.get("ticker_synthesis") or {}
+    # Fetched before the transaction so slow quotes don't hold it open.
+    prices = await fetch_prices(list(ticker_dict))
 
     async with AsyncSessionLocal() as session:
         async with session.begin():
@@ -54,7 +56,6 @@ async def persist_node(state: ResearchState) -> dict:
                     saved_counts["sector"] += 1
 
             # ── 3. Persist Ticker Syntheses ───────────────────────────────────
-            ticker_dict = state.get("ticker_synthesis") or {}
             ticker_packs = state.get("ticker_evidence") or {}
             for ticker, ticker_data in ticker_dict.items():
                 pack = ticker_packs.get(ticker)
@@ -70,6 +71,11 @@ async def persist_node(state: ResearchState) -> dict:
                         confidence_score=ticker_data.confidence_score,
                     )
                     saved_counts["ticker"] += 1
+
+            # ── 3b. Track record: verdict + price today, for later scoring ─────
+            saved_counts["recommendations_logged"] = await log_recommendations(
+                session, run_id, ticker_dict, prices
+            )
 
             # ── 4. Persist Portfolio Synthesis ────────────────────────────────
             portfolio = state.get("portfolio_synthesis")

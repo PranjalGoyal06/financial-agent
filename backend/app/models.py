@@ -310,6 +310,27 @@ class ResearchRunEventModel(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
 
 
+class RecommendationLogModel(Base):
+    """One row per ticker verdict, with the price when it was made, so it can be scored later.
+
+    run_id is deliberately not a foreign key: deleting a run from the UI must not
+    erase the track record.
+    """
+    __tablename__ = "recommendation_log"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    run_id: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    ticker: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    recommendation: Mapped[str] = mapped_column(String(40), nullable=False)
+    confidence_score: Mapped[int | None] = mapped_column(Integer)
+    target_price: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))
+    # Last traded price when the verdict was written; null if no quote was available.
+    price_at_recommendation: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))
+    currency: Mapped[str | None] = mapped_column(String(8))
+    recommended_on: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
 class ResearchScheduleModel(Base):
     __tablename__ = "research_schedules"
 
