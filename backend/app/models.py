@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any
@@ -14,6 +15,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -86,8 +88,11 @@ class HoldingModel(Base):
         index=True,
     )
     raw_ticker: Mapped[str] = mapped_column(String(40), nullable=False)
+    # Canonical exchange symbol (app.instruments.identity), e.g. "RELIANCE.NS".
     canonical_ticker: Mapped[str] = mapped_column(
-        String(40), nullable=False, index=True
+        ForeignKey("instruments.ticker", onupdate="CASCADE", name="holdings_canonical_ticker_fkey"),
+        nullable=False,
+        index=True,
     )
     exchange: Mapped[str] = mapped_column(String(40), nullable=False)
     asset_class: Mapped[str] = mapped_column(String(40), nullable=False)
@@ -181,12 +186,18 @@ class WatchlistItem(Base):
     """User watchlist entries."""
 
     __tablename__ = "watchlist_items"
+    __table_args__ = (
+        UniqueConstraint("watchlist_id", "canonical_ticker", name="uq_watchlist_items_watchlist_ticker"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     watchlist_id: Mapped[str] = mapped_column(
         ForeignKey("watchlists.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    canonical_ticker: Mapped[str] = mapped_column(String(40), nullable=False)
+    canonical_ticker: Mapped[str] = mapped_column(
+        ForeignKey("instruments.ticker", onupdate="CASCADE", name="watchlist_items_canonical_ticker_fkey"),
+        nullable=False,
+    )
     exchange: Mapped[str] = mapped_column(String(10), nullable=False)
     added_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, nullable=False
@@ -216,7 +227,23 @@ class Artifact(Base):
     # JSON array of strings
     
     metadata_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default='{}')
+    # Set for ticker-level artifacts; canonical exchange symbol.
+    ticker: Mapped[str | None] = mapped_column(
+        ForeignKey("instruments.ticker", onupdate="CASCADE", ondelete="SET NULL", name="artifacts_ticker_fkey"),
+        index=True,
+    )
     # JSON dictionary for dynamic fields (e.g., target, recommendation, evidence_pack_json)
+
+    @property
+    def meta(self) -> dict[str, Any]:
+        """metadata_json as a dict (tolerates legacy double-encoded strings)."""
+        value = self.metadata_json
+        if isinstance(value, str):
+            try:
+                value = json.loads(value)
+            except ValueError:
+                return {}
+        return value if isinstance(value, dict) else {}
     
     user_id: Mapped[str | None] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True

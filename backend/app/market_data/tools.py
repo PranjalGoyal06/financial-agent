@@ -7,12 +7,12 @@ from langchain_core.tools import ToolException, tool
 from sqlalchemy import select
 
 from app.db import AsyncSessionLocal
+from app.instruments.resolver import resolve_instrument
 from app.market_data.provider import (
     ProviderError,
     TickerNotFoundError,
     YFinanceProvider,
 )
-from app.market_data.resolver import resolve_asset
 from app.market_data.schemas import HistoricalDataResponse, MarketQuote
 from app.models import InstrumentModel
 
@@ -57,7 +57,8 @@ _HISTORICAL_DESC = (
 @tool(description=_RESOLVE_DESC)
 async def resolve_asset_tool(query: str) -> str:
     """Resolve a company name or alias to NSE/BSE ticker candidates."""
-    result = await asyncio.to_thread(resolve_asset, query)
+    async with AsyncSessionLocal() as session:
+        result = await resolve_instrument(session, query)
     if not result.resolved:
         return json.dumps({"resolved": False, "candidates": [], "query": query})
     return result.model_dump_json()

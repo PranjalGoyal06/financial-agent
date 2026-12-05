@@ -8,6 +8,8 @@ from decimal import Decimal, InvalidOperation
 from io import StringIO
 from typing import Any
 
+from app.instruments.identity import base_ticker, to_symbol
+
 HEADER_ALIASES = {
     "symbol": "symbol",
     "ticker": "symbol",
@@ -116,7 +118,8 @@ def parse_portfolio_csv(text: str) -> ParseResult:
             continue
 
         raw_symbol = _clean_required(row["symbol"]).upper()
-        canonical_ticker = normalize_ticker(raw_symbol)
+        exchange = _normalize_exchange(row.get("exchange"), raw_symbol, source_headers)
+        canonical_ticker = to_symbol(raw_symbol, exchange if exchange in ("NSE", "BSE") else None)
         
         # trade_type normalization
         trade_type = _clean_required(row["trade_type"]).lower()
@@ -130,7 +133,7 @@ def parse_portfolio_csv(text: str) -> ParseResult:
             )
             continue
 
-        isin = _clean_optional(row.get("isin")) or symbol_isin_map.get(canonical_ticker, "") or symbol_isin_map.get(raw_symbol, "")
+        isin = _clean_optional(row.get("isin")) or symbol_isin_map.get(base_ticker(canonical_ticker), "") or symbol_isin_map.get(raw_symbol, "")
 
         holdings.append(
             ParsedHolding(
@@ -138,11 +141,7 @@ def parse_portfolio_csv(text: str) -> ParseResult:
                 canonical_ticker=canonical_ticker,
                 isin=isin,
                 trade_date=_parse_date(row.get("trade_date")),
-                exchange=_normalize_exchange(
-                    row.get("exchange"),
-                    canonical_ticker,
-                    source_headers,
-                ),
+                exchange=exchange,
                 trade_type=trade_type,
                 quantity=_parse_decimal(row["quantity"]),
                 price=_parse_decimal(row["price"]),
@@ -153,15 +152,9 @@ def parse_portfolio_csv(text: str) -> ParseResult:
     return ParseResult(holdings=holdings, errors=errors)
 
 
-TICKER_RENAMES: dict[str, str] = {
-    "TATAMOTORS": "TMPV",
-    "GOLD1": "GOLDBEES",
-}
-
-
 def normalize_ticker(value: str) -> str:
-    cleaned = _clean_required(value).upper()
-    return TICKER_RENAMES.get(cleaned, cleaned)
+    """Bare ticker with renames applied, used only to match ISINs across rows."""
+    return base_ticker(to_symbol(_clean_required(value)))
 
 
 def _normalized_headers(fieldnames: list[str]) -> dict[str, str]:

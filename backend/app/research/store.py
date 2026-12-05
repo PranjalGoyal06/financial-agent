@@ -50,6 +50,7 @@ async def save_artifact(
     tags: list[str] | None = None,
     metadata_json: dict[str, Any] | None = None,
     user_id: str | None = None,
+    ticker: str | None = None,
 ) -> Artifact:
     """Save a generalized artifact to Postgres and index it in Chroma.
 
@@ -68,8 +69,9 @@ async def save_artifact(
         title=title,
         content_markdown=content_markdown,
         tags=json.dumps(tags),
-        metadata_json=json.dumps(metadata_json),
+        metadata_json=metadata_json,
         user_id=user_id,
+        ticker=ticker,
     )
     session.add(artifact)
     await session.flush()  # Populates artifact.id and artifact.created_at
@@ -196,8 +198,17 @@ async def save_research_artifact(
     if confidence_score is not None:
         metadata["confidence_score"] = confidence_score
 
+    ticker: str | None = None
+    if artifact_type == "ticker" and target:
+        from app.instruments.identity import to_symbol
+        from app.instruments.resolver import ensure_instrument
+
+        ticker = to_symbol(target)
+        await ensure_instrument(session, ticker)
+
     return await save_artifact(
         session=session,
+        ticker=ticker,
         source_type="research",
         source_ref_id=run_id,
         title=title,

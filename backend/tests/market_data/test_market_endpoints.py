@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from app.market_data.provider import TickerNotFoundError, YFinanceProvider
 from app.market_data.schemas import (
@@ -77,7 +77,7 @@ def _stub_resolution(query: str = "infosys") -> AssetResolution:
 def test_resolve_asset_returns_200(client: TestClient) -> None:
     """Verify successful asset resolution mapping."""
     with patch(
-        "app.market_data.router.resolve_asset", return_value=_stub_resolution()
+        "app.market_data.router.resolve_instrument", new_callable=AsyncMock, return_value=_stub_resolution()
     ):
         response = client.get("/api/tools/resolve-asset?query=infosys")
 
@@ -97,7 +97,7 @@ def test_resolve_asset_missing_query(client: TestClient) -> None:
 def test_resolve_asset_unresolved(client: TestClient) -> None:
     """Verify that a query with no matches returns unresolved candidate list."""
     unresolved = AssetResolution(query="zerodha", resolved=False, candidates=[])
-    with patch("app.market_data.router.resolve_asset", return_value=unresolved):
+    with patch("app.market_data.router.resolve_instrument", new_callable=AsyncMock, return_value=unresolved):
         response = client.get("/api/tools/resolve-asset?query=zerodha")
 
     assert response.status_code == 200

@@ -6,6 +6,7 @@ from typing import Literal, Protocol
 import pandas as pd
 import yfinance as yf
 
+from app.instruments.identity import to_symbol
 from app.market_data.schemas import (
     FundamentalsSnapshot,
     HistoricalBar,
@@ -19,22 +20,6 @@ _SUFFIX_TO_EXCHANGE: dict[str, Literal["NSE", "BSE"]] = {
     ".NS": "NSE",
     ".BO": "BSE",
 }
-
-_TICKER_ALIASES: dict[str, str] = {
-    "TATAMOTORS": "TMPV.NS",
-    "TATAMOTORS.NS": "TMPV.NS",
-    "TATAMOTORS.BO": "TMPV.BO",
-}
-
-
-def normalize_ticker_symbol(ticker: str) -> str:
-    cleaned = ticker.strip().upper()
-    if cleaned in _TICKER_ALIASES:
-        return _TICKER_ALIASES[cleaned]
-    if not (cleaned.endswith(".NS") or cleaned.endswith(".BO") or cleaned.startswith("^")):
-        cleaned = f"{cleaned}.NS"
-    return _TICKER_ALIASES.get(cleaned, cleaned)
-
 
 def exchange_from_ticker(ticker: str) -> Literal["NSE", "BSE"]:
     upper = ticker.upper()
@@ -94,7 +79,7 @@ class YFinanceProvider:
 
     def get_quote(self, ticker: str) -> MarketQuote:
         original_ticker = ticker
-        target_ticker = normalize_ticker_symbol(ticker)
+        target_ticker = to_symbol(ticker)
         try:
             info: dict = yf.Ticker(target_ticker).info
         except Exception as exc:
@@ -132,7 +117,7 @@ class YFinanceProvider:
         self, ticker: str, period: str, interval: str
     ) -> HistoricalDataResponse:
         original_ticker = ticker
-        target_ticker = normalize_ticker_symbol(ticker)
+        target_ticker = to_symbol(ticker)
         try:
             df = yf.Ticker(target_ticker).history(
                 period=period, interval=interval, auto_adjust=True
@@ -175,7 +160,7 @@ class YFinanceProvider:
 
     def get_fundamentals(self, ticker: str) -> FundamentalsSnapshot:
         original_ticker = ticker
-        target_ticker = normalize_ticker_symbol(ticker)
+        target_ticker = to_symbol(ticker)
         try:
             info: dict = yf.Ticker(target_ticker).info
         except Exception as exc:

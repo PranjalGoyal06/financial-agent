@@ -36,7 +36,7 @@ def test_valid_broker_style_csv_imports_holdings() -> None:
     assert result.errors == []
     assert len(result.holdings) == 1
     holding = result.holdings[0]
-    assert holding.canonical_ticker == "HDFCBANK"
+    assert holding.canonical_ticker == "HDFCBANK.NS"  # one identity: always the exchange symbol
     assert holding.isin == "INE040A01034"
     assert holding.trade_type == "sell"
     assert holding.quantity == Decimal("3")
@@ -119,6 +119,7 @@ def test_empty_or_no_header_csv_fails() -> None:
 
 
 def test_normalize_ticker_uppercases_and_strips() -> None:
-    """Verify normalize_ticker uppercases and strips whitespace."""
-    assert normalize_ticker(" infy.ns ") == "INFY.NS"
-    assert normalize_ticker("TCS.bo") == "TCS.BO"
+    """normalize_ticker gives the bare ISIN-matching key, with renames applied."""
+    assert normalize_ticker(" infy.ns ") == "INFY"
+    assert normalize_ticker("TCS.bo") == "TCS"
+    assert normalize_ticker("tatamotors") == "TMPV"

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import date, datetime, timezone
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from app.market_data.provider import TickerNotFoundError
@@ -84,7 +84,7 @@ def _stub_resolution() -> AssetResolution:
 async def test_resolve_asset_tool_returns_json() -> None:
     """Verify that resolve_asset_tool returns candidate list formatted as a JSON string."""
     with patch(
-        "app.market_data.tools.resolve_asset", return_value=_stub_resolution()
+        "app.market_data.tools.resolve_instrument", new_callable=AsyncMock, return_value=_stub_resolution()
     ):
         result = await resolve_asset_tool.ainvoke({"query": "infosys"})
 
@@ -97,7 +97,8 @@ async def test_resolve_asset_tool_returns_json() -> None:
 async def test_resolve_asset_tool_unresolved_returns_json() -> None:
     """Verify that resolve_asset_tool returns resolved=False JSON when query is unresolved."""
     with patch(
-        "app.market_data.tools.resolve_asset",
+        "app.market_data.tools.resolve_instrument",
+        new_callable=AsyncMock,
         return_value=AssetResolution(query="zerodha", resolved=False, candidates=[]),
     ):
         result = await resolve_asset_tool.ainvoke({"query": "zerodha"})

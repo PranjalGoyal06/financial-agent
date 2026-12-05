@@ -189,10 +189,7 @@ async def get_briefing_data(session: AsyncSession, user_id: str) -> BriefingResp
         artifacts = res_artifacts.scalars().all()
 
         for a in artifacts:
-            try:
-                a._meta = json.loads(a.metadata_json)
-            except Exception:
-                a._meta = {}
+            a._meta = a.meta
 
         ticker_artifacts = [a for a in artifacts if a._meta.get("artifact_type") == "ticker" and a._meta.get("target")]
         tickers_analyzed = len(ticker_artifacts)
@@ -219,12 +216,9 @@ async def get_briefing_data(session: AsyncSession, user_id: str) -> BriefingResp
             stmt_prior = select(Artifact).where(Artifact.source_ref_id == prior_run_id, Artifact.tags.like('%"type:ticker"%'))
             res_prior_artifacts = await session.execute(stmt_prior)
             for a in res_prior_artifacts.scalars().all():
-                try:
-                    meta = json.loads(a.metadata_json)
-                    if meta.get("target"):
-                        prior_artifacts_map[meta["target"]] = meta
-                except Exception:
-                    pass
+                meta = a.meta
+                if meta.get("target"):
+                    prior_artifacts_map[meta["target"]] = meta
 
         action_desk_candidates = []
         all_news = []

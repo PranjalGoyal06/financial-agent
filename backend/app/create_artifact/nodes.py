@@ -112,10 +112,10 @@ async def persist_file_node(state: CreateArtifactState, config: RunnableConfig) 
             source_ref_id=request_id,
             title=intent.title,
             content_markdown=markdown_content,
-            metadata_json=json.dumps({
+            metadata_json={
                 "filename": intent.filename,
-                "evidence_pack_json": state.get("evidence_pack", {})
-            }),
+                "evidence_pack_json": state.get("evidence_pack", {}),
+            },
         )
         db.add(artifact)
         

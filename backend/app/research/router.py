@@ -492,7 +492,7 @@ async def get_research_artifact(
     found_artifact = None
     metadata = {}
     for a in artifacts:
-        meta = a.metadata_json if isinstance(a.metadata_json, dict) else json.loads(a.metadata_json)
+        meta = a.meta
         if meta.get("artifact_type") == artifact_type and meta.get("target") == target_upper:
             found_artifact = a
             metadata = meta

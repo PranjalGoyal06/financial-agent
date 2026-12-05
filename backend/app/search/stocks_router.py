@@ -2,11 +2,10 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
-from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
-from app.models import InstrumentModel
+from app.instruments.resolver import resolve_instrument
 
 router = APIRouter()
 
@@ -25,32 +24,8 @@ async def search_stocks(q: str = Query(""), session: AsyncSession = Depends(get_
     if not query:
         return []
         
-    search_term = f"%{query}%"
-    
-    stmt = (
-        select(InstrumentModel)
-        .where(
-            or_(
-                InstrumentModel.ticker.ilike(search_term),
-                InstrumentModel.display_name.ilike(search_term),
-                InstrumentModel.company_name.ilike(search_term),
-            )
-        )
-        .order_by(InstrumentModel.market_cap.desc().nulls_last())
-        .limit(10)
-    )
-    
-    res = await session.execute(stmt)
-    instruments = res.scalars().all()
-    
-    results = []
-    for inst in instruments:
-        results.append({
-            "symbol": inst.ticker,
-            "name": inst.display_name or inst.company_name or inst.ticker,
-            "isin": inst.isin,
-            "series": inst.series,
-            "exchange": inst.exchange or "NSE",
-        })
-        
-    return results
+    resolution = await resolve_instrument(session, query, limit=10)
+    return [
+        {"symbol": c.canonical_ticker, "name": c.name, "isin": None, "series": None, "exchange": c.exchange}
+        for c in resolution.candidates
+    ]

@@ -7,6 +7,7 @@ import yfinance as yf
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
+from app.instruments.identity import to_symbol
 from app.llm.provider import structured_for_role
 from app.research.state import ResearchState
 from app.research.utils import run_concurrently
@@ -126,8 +127,11 @@ async def _extract_spillover(state: ResearchState, exclude_tickers: set[str]) ->
         result: SpilloverExtraction = await chain.ainvoke({"text": combined_text[:8000]})
         
         candidates = []
-        for t in result.tickers:
-            t = t.upper()
+        for raw in result.tickers:
+            try:
+                t = to_symbol(raw)
+            except ValueError:
+                continue
             if t not in exclude_tickers:
                 candidates.append({
                     "ticker": t,

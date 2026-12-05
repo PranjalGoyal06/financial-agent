@@ -8,13 +8,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
+from app.instruments.resolver import resolve_instrument
 from app.market_data.cache import get_cached, make_params_hash, put_cache
 from app.market_data.provider import (
     ProviderError,
     TickerNotFoundError,
     YFinanceProvider,
 )
-from app.market_data.resolver import resolve_asset
 from app.market_data.schemas import AssetResolution, HistoricalDataResponse, MarketQuote
 
 router = APIRouter(prefix="/api/tools", tags=["market-data"])
@@ -39,6 +39,7 @@ _VALID_SUFFIXES = (".NS", ".BO")
 @router.get("/resolve-asset", response_model=AssetResolution)
 async def resolve_asset_endpoint(
     query: Annotated[str, Query(min_length=1, max_length=200)],
+    session: AsyncSession = Depends(get_session),
 ) -> AssetResolution:
     """Map a free-text company name or alias to NSE/BSE ticker candidates.
 
@@ -47,7 +48,7 @@ async def resolve_asset_endpoint(
 
     Example: GET /tools/resolve-asset?query=tata+motors
     """
-    return await asyncio.to_thread(resolve_asset, query)
+    return await resolve_instrument(session, query)
 
 
 @router.get("/quote", response_model=MarketQuote)

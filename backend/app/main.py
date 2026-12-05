@@ -514,13 +514,11 @@ async def portfolio(session: AsyncSession = Depends(get_session)) -> dict[str, A
 _quote_provider = YFinanceProvider()
 
 
-from app.market_data.provider import normalize_ticker_symbol
+from app.instruments.identity import to_symbol
 
 
 def _to_yf_symbol(ticker: str, exchange: str | None = None) -> str:
-    # We ignore exchange for now because normalize_ticker_symbol handles Indian market suffixes
-    # and aliases correctly, along with index prefixes like ^.
-    return normalize_ticker_symbol(ticker)
+    return to_symbol(ticker, exchange if exchange in ("NSE", "BSE") else None)
 
 
 def _fetch_sparkline_real(yf_symbol: str) -> list[float]:

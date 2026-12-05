@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.instruments.resolver import ensure_instrument
 from app.models import (
     HoldingModel,
     PortfolioImportModel,
@@ -68,6 +69,7 @@ async def replace_portfolio_from_csv(
             if total_qty <= 0:
                 continue
             total_cost = sum((lot.qty * lot.price for lot in lots), Decimal("0"))
+            await ensure_instrument(session, ticker)
             holding_models.append(
                 HoldingModel(
                     portfolio_id=portfolio.id,

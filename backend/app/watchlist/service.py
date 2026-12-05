@@ -6,6 +6,8 @@ import re
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.instruments.identity import to_symbol
+from app.instruments.resolver import ensure_instrument
 from app.models import HoldingModel, PortfolioModel, WatchlistItem, WatchlistModel
 
 logger = logging.getLogger(__name__)
@@ -103,8 +105,8 @@ async def add_to_watchlist(
     exchange: str = "NSE",
 ) -> WatchlistItem:
     """Add a ticker to a custom watchlist."""
-    canonical_ticker = canonical_ticker.upper()
     exchange = exchange.upper()
+    canonical_ticker = to_symbol(canonical_ticker, exchange)
 
     stmt = select(WatchlistItem).where(
         WatchlistItem.watchlist_id == watchlist_id,
@@ -115,6 +117,7 @@ async def add_to_watchlist(
     if existing:
         return existing
 
+    await ensure_instrument(session, canonical_ticker)
     item = WatchlistItem(
         watchlist_id=watchlist_id,
         canonical_ticker=canonical_ticker,
@@ -131,7 +134,7 @@ async def remove_from_watchlist(
     canonical_ticker: str,
 ) -> bool:
     """Remove a ticker from a custom watchlist."""
-    canonical_ticker = canonical_ticker.upper()
+    canonical_ticker = to_symbol(canonical_ticker)
     stmt = (
         delete(WatchlistItem)
         .where(

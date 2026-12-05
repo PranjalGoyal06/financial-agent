@@ -54,7 +54,7 @@ async def list_artifacts(
             "source_ref_id": a.source_ref_id,
             "content_markdown": a.content_markdown,
             "tags": json.loads(a.tags) if a.tags else [],
-            "metadata_json": json.loads(a.metadata_json) if a.metadata_json else {},
+            "metadata_json": a.meta,
             "created_at": a.created_at.isoformat() if a.created_at else None,
         })
 

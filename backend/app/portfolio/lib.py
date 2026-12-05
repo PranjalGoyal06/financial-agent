@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-import json
 import logging
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.instruments.identity import to_symbol
 from app.models import Artifact
 
 logger = logging.getLogger(__name__)
@@ -20,13 +20,9 @@ async def get_ticker_recommendation(
     Reads from the ``artifacts`` Postgres table, filtering by tags,
     and parsing the metadata json.
     """
-    ticker = ticker.upper()
     stmt = (
         select(Artifact)
-        .where(
-            Artifact.tags.like('%"type:ticker"%'),
-            Artifact.tags.like(f'%"target:{ticker}"%')
-        )
+        .where(Artifact.ticker == to_symbol(ticker))
         .order_by(Artifact.created_at.desc())
         .limit(1)
     )
@@ -37,10 +33,7 @@ async def get_ticker_recommendation(
         logger.debug("No prior research recommendations found for %s", ticker)
         return None
 
-    try:
-        metadata = json.loads(artifact.metadata_json)
-    except Exception:
-        metadata = {}
+    metadata = artifact.meta
 
     recommendation = metadata.get("recommendation")
     confidence_score = metadata.get("confidence_score")
