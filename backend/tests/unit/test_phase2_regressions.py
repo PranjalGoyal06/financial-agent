@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
+from app.evidence.schemas import EvidenceItem, EvidencePack
 from app.market_data.schemas import HistoricalBar
+from app.research import citations
 from app.research.graph import build_research_graph
 from app.research.nodes import synthesis, triage
+from pydantic import BaseModel
 
 
 def _bars(n: int, drift: float) -> list[HistoricalBar]:
@@ -21,8 +24,8 @@ def _bars(n: int, drift: float) -> list[HistoricalBar]:
 
 def test_correlation_bars_are_dated_and_produce_a_matrix(monkeypatch):
     fake = MagicMock()
-    fake.get_historical.side_effect = lambda t, *_: SimpleNamespace(bars=_bars(40, 0.01 if t == "A" else 0.02))
-    monkeypatch.setattr(synthesis, "YFinanceProvider", lambda: fake)
+    fake.get_historical = AsyncMock(side_effect=lambda t, *_: SimpleNamespace(bars=_bars(40, 0.01 if t == "A" else 0.02)))
+    monkeypatch.setattr(synthesis, "market_data", lambda: fake)
     bars = asyncio.run(synthesis._fetch_correlation_bars(["A", "B"]))
     matrix = synthesis.compute_correlation_matrix(bars)
     assert matrix["A"]["B"] is not None  # was always empty when given bare floats
@@ -82,11 +85,7 @@ def test_recommend_prompt_contains_the_live_price(monkeypatch):
 
 # ── Citation enforcement ───────────────────────────────────────────────────────
 
-from datetime import datetime, timezone  # noqa: E402
 
-from app.evidence.schemas import EvidenceItem, EvidencePack  # noqa: E402
-from app.research import citations  # noqa: E402
-from pydantic import BaseModel  # noqa: E402
 
 
 class _Note(BaseModel):

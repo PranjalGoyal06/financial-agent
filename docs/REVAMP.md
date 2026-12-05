@@ -21,14 +21,14 @@ The plan and its rationale are in the review doc: https://claude.ai/artifact/PQJ
 - [x] 2d. Replace the swallowed node errors with recorded node errors that show up in the run status.
 
 ## Phase 3: architectural revamp
-- [ ] 3a. Introduce a canonical instrument identity with one resolver, and migrate holdings, watchlists and artifacts to it.
-- [ ] 3b. Build a layered skeleton (api/v1 routers, services, repositories) and move portfolio, watchlists and briefing onto it.
-- [ ] 3c. Add one MarketDataService that owns caching and rate limits, and route all tools and nodes through it.
-- [ ] 3d. Keep a single chat router and a single chat history. Move prompts into files.
-- [ ] 3e. Make model routing config-driven, mapping each role to a provider and model. *Backend done in Phase 2: `LLM_ROUTE_*` settings with `structured_for_role` and `model_for_role`. Still to do: serve the model list to the frontend from one endpoint, replacing the hard-coded lists in `models.ts` and `SettingsZone.tsx`.*
+- [x] 3a. Introduce a canonical instrument identity with one resolver, and migrate holdings, watchlists and artifacts to it. *Yahoo symbol is the key; FKs from holdings, watchlist items and ticker artifacts; `instruments/resolver.py` is the one resolver; migration `b7d1c0de0004`.*
+- [x] 3b. Build a layered skeleton (api/v1 routers, services, repositories) and move portfolio, watchlists and briefing onto it. *Routers stay with their feature (router → service → repository); `app/api` mounts them once at `/api/v1`, with `/api` kept as a legacy alias until Phase 4. `main.py` is now just the app factory.*
+- [x] 3c. Add one MarketDataService that owns caching and rate limits, and route all tools and nodes through it. *`app/market_data/service.py`: memory + Postgres cache, shared in-flight calls, concurrency limit and pacing. The eight quant/TA tools are now one `compute_metrics_tool`.*
+- [x] 3d. Keep a single chat router and a single chat history. Move prompts into files. *`app/chat/commands.py` is the only slash-command router; `chat_messages` is the only history (the chat no longer uses the LangGraph checkpointer), and command cards are stored in `blocks_json`. Prompts live in `app/prompts/**/*.md`.*
+- [x] 3e. Make model routing config-driven, mapping each role to a provider and model. *`LLM_ROUTE_*` settings drive `structured_for_role`/`model_for_role`; `GET /api/v1/models` serves the provider and model catalog (default model plus `LLM_MODELS_<PROVIDER>`). The frontend switches to it in Phase 4.*
 - [ ] 3f. Restructure the research graph: per-ticker fan-out with Send, a checkpointer, a budget, and a delta schema for the CIO step. Take prior research out of the evidence.
 - [ ] 3g. Move scheduling and background runs out of the web process.
-- [ ] 3h. Delete dead code and debris.
+- [x] 3h. Delete dead code and debris. *Unused functions and stub nodes, stray scripts, `experiments/`, the old sample CSV and the `SamsungPractice` gitlink (untracked, left on disk); E402 cleaned up; `seed_instruments.py` now seeds from the bundled Nifty 500 list.*
 
 ## Phase 4: frontend on a component library (Mantine by default, unless Pranjal picks otherwise)
 - [ ] 4a. Add a typed API client generated from OpenAPI, TanStack Query and one SSE hook.

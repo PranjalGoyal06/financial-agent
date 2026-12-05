@@ -6,13 +6,14 @@ from typing import Any, cast
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
+from app import prompts
 from app.evidence.schemas import EvidenceItem, EvidencePack
 from app.llm.provider import structured_for_role
 from app.market_data.provider import (
     ProviderError,
     TickerNotFoundError,
-    YFinanceProvider,
 )
+from app.market_data.service import market_data
 from app.quant.lib import compute_all_metrics
 from app.research.logger import get_run_logger
 from app.research.state import ResearchState
@@ -21,7 +22,6 @@ from app.research.utils import run_concurrently
 from app.search.client import search as search_tavily
 
 logger = logging.getLogger(__name__)
-_provider = YFinanceProvider()
 
 
 class SearchQueries(BaseModel):
@@ -33,7 +33,7 @@ class SearchQueries(BaseModel):
 async def _generate_queries(prompt_text: str, max_queries: int = 3) -> list[str]:
     """Generates specific search queries using a local LLM."""
     prompt = ChatPromptTemplate.from_messages([
-        ("system", f"You are a research analyst. Generate up to {max_queries} highly specific search engine queries to gather evidence for the following topic. Return ONLY the JSON array."),
+        ("system", prompts.load("research/query_generation_system")),
         ("user", "{topic}")
     ])
     
@@ -41,7 +41,7 @@ async def _generate_queries(prompt_text: str, max_queries: int = 3) -> list[str]
     chain = prompt | model
     
     try:
-        result: SearchQueries = await chain.ainvoke({"topic": prompt_text})
+        result: SearchQueries = await chain.ainvoke({"topic": prompt_text, "max_queries": max_queries})
         return result.queries[:max_queries]
     except Exception as e:
         logger.warning(f"Query generation failed: {e}")
@@ -162,15 +162,16 @@ async def collect_macro_sector(state: ResearchState) -> dict:
 
 # ── Ticker Collection (Round 1) ────────────────────────────────────────────────
 
-def _fetch_ticker_yfinance(ticker: str) -> tuple[dict, list, dict | None]:
-    quote = _provider.get_quote(ticker)
-    historical = _provider.get_historical(ticker, period="1y", interval="1d")
+async def _fetch_ticker_market(ticker: str) -> tuple[dict, list, dict | None]:
+    md = market_data()
+    quote = await md.get_quote(ticker)
+    historical = await md.get_historical(ticker, "1y", "1d")
     try:
-        fundamentals = _provider.get_fundamentals(ticker)
+        fundamentals = (await md.get_fundamentals(ticker)).model_dump()
     except Exception as exc:
         logger.warning("Failed to retrieve fundamentals for %s: %s", ticker, exc)
         fundamentals = None
-    return quote.model_dump(), historical.bars, (fundamentals.model_dump() if fundamentals else None)
+    return quote.model_dump(), historical.bars, fundamentals
 
 
 async def _collect_ticker_r1(run_id: str, ticker: str, execute_async: bool = True) -> tuple[str, EvidencePack, list]:
@@ -183,7 +184,7 @@ async def _collect_ticker_r1(run_id: str, ticker: str, execute_async: bool = Tru
     try:
         tavily_tasks = [_search_with_delay(q, max_results=2) for q in queries]
         chroma_task = search_prior_artifacts(f"{ticker} investment research analysis", limit=3, target=ticker)
-        yf_task = asyncio.to_thread(_fetch_ticker_yfinance, ticker)
+        yf_task = _fetch_ticker_market(ticker)
 
         results = await run_concurrently([*tavily_tasks, chroma_task, yf_task], execute_async=execute_async)
         

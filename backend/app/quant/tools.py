@@ -1,126 +1,79 @@
+"""The agent's single analytics tool: every metric and indicator from one cached bar series."""
+
 from __future__ import annotations
 
-import asyncio
 import json
 
 from langchain_core.tools import ToolException, tool
 
-from app.market_data.provider import (
-    ProviderError,
-    TickerNotFoundError,
-    YFinanceProvider,
+from app.market_data.provider import ProviderError, TickerNotFoundError
+from app.market_data.service import market_data
+from app.quant.lib import compute_all_metrics, compute_sharpe_ratio
+from app.ta.lib import compute_ema, compute_rsi, compute_sma
+
+_DESC = (
+    "Compute price analytics for an Indian equity ticker (must end with .NS or .BO) "
+    "over one bar series: total return, CAGR, annualised volatility, max drawdown "
+    "(with peak and trough dates), Sharpe ratio, distance from the 52-week high and "
+    "low, and the latest SMA, EMA and RSI. 'period' accepts 1mo 3mo 6mo 1y 2y 5y. "
+    "An indicator needs at least 'window' bars; it is null with a reason when the "
+    "period is too short. Call this once per ticker instead of fetching bars yourself."
 )
-from app.quant.lib import (
-    compute_52w_distance,
-    compute_max_drawdown,
-    compute_returns,
-    compute_sharpe_ratio,
-    compute_volatility,
-)
-
-_provider = YFinanceProvider()
 
 
-@tool
-async def compute_returns_tool(ticker: str, period: str = "1y", interval: str = "1d") -> str:
-    """Compute simple, CAGR, and log returns for a ticker price series."""
-    ticker = ticker.upper()
-    try:
-        hist = await asyncio.to_thread(_provider.get_historical, ticker, period, interval)
-        if not hist.bars:
-            raise ToolException(f"No price bars found for '{ticker}'.")
-        
-        simple = compute_returns(hist.bars, method="simple")
-        cagr = compute_returns(hist.bars, method="cagr")
-        
-        return json.dumps({
-            "ticker": ticker,
-            "period": period,
-            "simple_return": simple,
-            "cagr": cagr,
-        })
-    except (TickerNotFoundError, ProviderError) as exc:
-        raise ToolException(f"Data fetch failed: {exc}") from exc
+def _latest(series: list[float | None]) -> float | None:
+    return next((v for v in reversed(series) if v is not None), None)
 
 
-@tool
-async def compute_volatility_tool(ticker: str, period: str = "1y", interval: str = "1d") -> str:
-    """Compute annualised historical volatility for a ticker price series."""
-    ticker = ticker.upper()
-    try:
-        hist = await asyncio.to_thread(_provider.get_historical, ticker, period, interval)
-        if not hist.bars:
-            raise ToolException(f"No price bars found for '{ticker}'.")
-        
-        vol = compute_volatility(hist.bars)
-        return json.dumps({
-            "ticker": ticker,
-            "period": period,
-            "volatility_annualized": vol,
-        })
-    except (TickerNotFoundError, ProviderError) as exc:
-        raise ToolException(f"Data fetch failed: {exc}") from exc
+def _indicator(name: str, values: list[float | None], window: int, min_bars: int, bars: int) -> dict:
+    latest = _latest(values)
+    entry: dict = {"name": f"{name}_{window}", "latest_value": latest}
+    if latest is None:
+        entry["reason"] = f"needs at least {min_bars} bars, period returned {bars}; use a longer period"
+    return entry
 
 
-@tool
-async def compute_max_drawdown_tool(ticker: str, period: str = "1y", interval: str = "1d") -> str:
-    """Compute maximum peak-to-trough drawdown for a ticker price series."""
-    ticker = ticker.upper()
-    try:
-        hist = await asyncio.to_thread(_provider.get_historical, ticker, period, interval)
-        if not hist.bars:
-            raise ToolException(f"No price bars found for '{ticker}'.")
-        
-        dd, peak_dt, trough_dt = compute_max_drawdown(hist.bars)
-        return json.dumps({
-            "ticker": ticker,
-            "period": period,
-            "max_drawdown": dd,
-            "peak_date": str(peak_dt),
-            "trough_date": str(trough_dt),
-        })
-    except (TickerNotFoundError, ProviderError) as exc:
-        raise ToolException(f"Data fetch failed: {exc}") from exc
-
-
-@tool
-async def compute_sharpe_ratio_tool(
-    ticker: str, period: str = "1y", interval: str = "1d", risk_free_rate: float = 0.065
+@tool(description=_DESC)
+async def compute_metrics_tool(
+    ticker: str,
+    period: str = "1y",
+    interval: str = "1d",
+    sma_window: int = 50,
+    ema_window: int = 20,
+    rsi_window: int = 14,
+    risk_free_rate: float = 0.065,
 ) -> str:
-    """Compute annualised Sharpe ratio for a ticker price series."""
+    """Return-, risk- and indicator metrics for one ticker."""
     ticker = ticker.upper()
     try:
-        hist = await asyncio.to_thread(_provider.get_historical, ticker, period, interval)
-        if not hist.bars:
-            raise ToolException(f"No price bars found for '{ticker}'.")
-        
-        sharpe = compute_sharpe_ratio(hist.bars, risk_free_rate=risk_free_rate)
-        return json.dumps({
+        hist = await market_data().get_historical(ticker, period, interval)
+    except (TickerNotFoundError, ProviderError) as exc:
+        raise ToolException(f"Data fetch failed: {exc}") from exc
+    bars = hist.bars
+    if not bars:
+        raise ToolException(f"No price bars found for '{ticker}'.")
+
+    metrics = compute_all_metrics(bars)
+    metrics["sharpe_ratio"] = compute_sharpe_ratio(bars, risk_free_rate=risk_free_rate)
+    n = len(bars)
+    return json.dumps(
+        {
             "ticker": ticker,
             "period": period,
-            "sharpe_ratio": sharpe,
+            "interval": interval,
+            "from_date": str(bars[0].date),
+            "to_date": str(bars[-1].date),
             "risk_free_rate": risk_free_rate,
-        })
-    except (TickerNotFoundError, ProviderError) as exc:
-        raise ToolException(f"Data fetch failed: {exc}") from exc
+            **metrics,
+            "indicators": [
+                _indicator("SMA", compute_sma(bars, sma_window), sma_window, sma_window, n),
+                _indicator("EMA", compute_ema(bars, ema_window), ema_window, ema_window, n),
+                _indicator("RSI", compute_rsi(bars, rsi_window), rsi_window, rsi_window + 1, n),
+            ],
+            "fetched_at": hist.fetched_at.isoformat(),
+        },
+        default=str,
+    )
 
 
-@tool
-async def compute_52w_distance_tool(ticker: str) -> str:
-    """Compute distance of current price from its 52-week high and low."""
-    ticker = ticker.upper()
-    try:
-        hist = await asyncio.to_thread(_provider.get_historical, ticker, "1y", "1d")
-        if not hist.bars:
-            raise ToolException(f"No price bars found for '{ticker}'.")
-        
-        dist = compute_52w_distance(hist.bars)
-        return json.dumps({
-            "ticker": ticker,
-            "pct_from_high": dist["pct_from_high"],
-            "pct_from_low": dist["pct_from_low"],
-            "high_52w": dist["high_52w"],
-            "low_52w": dist["low_52w"],
-        })
-    except (TickerNotFoundError, ProviderError) as exc:
-        raise ToolException(f"Data fetch failed: {exc}") from exc
+compute_metrics_tool.handle_tool_error = True

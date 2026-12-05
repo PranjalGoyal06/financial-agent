@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from datetime import datetime, timezone
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.instruments.identity import base_ticker, exchange_of, to_symbol
 from app.market_data.resolver import _score, resolve_asset
 from app.market_data.schemas import Asset, AssetResolution
+from app.market_data.service import CompanyProfile
 from app.models import InstrumentModel
 
 _TICKERISH = re.compile(r"^[\^$@]?[A-Za-z0-9&\-]+(\.(NS|BO|ns|bo))?$")
@@ -52,6 +54,16 @@ async def ensure_instrument(session: AsyncSession, symbol: str, name: str | None
         )
         session.add(inst)
         await session.flush()
+    return inst
+
+
+async def save_profile(session: AsyncSession, profile: CompanyProfile) -> InstrumentModel:
+    """Write a fetched company profile onto its instruments row."""
+    inst = await ensure_instrument(session, profile.ticker, profile.display_name)
+    for field, value in profile.model_dump(exclude={"ticker"}).items():
+        if value is not None:
+            setattr(inst, field, value)
+    inst.last_synced_at = datetime.now(timezone.utc)
     return inst
 
 

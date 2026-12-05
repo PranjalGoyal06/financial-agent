@@ -40,6 +40,12 @@ class Settings(BaseSettings):
     llm_route_research_light: str = Field(default="groq,gemini", validation_alias="LLM_ROUTE_RESEARCH_LIGHT")
     llm_route_research_analysis: str = Field(default="groq,gemini", validation_alias="LLM_ROUTE_RESEARCH_ANALYSIS")
     llm_route_research_cio: str = Field(default="gemini,groq", validation_alias="LLM_ROUTE_RESEARCH_CIO")
+    # Extra models offered in the chat model picker, per provider, comma-separated.
+    # Each provider's default model (GROQ_MODEL, GEMINI_MODEL, ...) is always offered.
+    llm_models_groq: str = Field(default="", validation_alias="LLM_MODELS_GROQ")
+    llm_models_gemini: str = Field(default="gemini-3.6-flash", validation_alias="LLM_MODELS_GEMINI")
+    llm_models_ollama: str = Field(default="", validation_alias="LLM_MODELS_OLLAMA")
+    llm_models_ollama_cloud: str = Field(default="gemma4:31b-cloud", validation_alias="LLM_MODELS_OLLAMA_CLOUD")
     # Minimum spacing between Gemini calls inside a research run (free-tier quota).
     # Chat is never paced. 0 disables pacing.
     gemini_research_min_interval_s: float = Field(default=6.0, validation_alias="GEMINI_RESEARCH_MIN_INTERVAL_S")

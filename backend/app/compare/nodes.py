@@ -6,11 +6,11 @@ from typing import Any
 
 from langchain_core.runnables import RunnableConfig
 
+from app import prompts
 from app.compare.schemas import CardEnvelope, ComparisonCard, ComparisonIntent
 from app.compare.state import CompareState
 from app.db import get_session
 from app.llm.provider import structured_for_role
-from app.market_data.provider import YFinanceProvider
 from app.market_data.tools import (
     get_fundamentals_tool,
     get_historical_data_tool,
@@ -18,7 +18,6 @@ from app.market_data.tools import (
 )
 from app.models import AuditEventModel
 
-_provider = YFinanceProvider()
 
 async def parse_input_node(state: CompareState, config: RunnableConfig) -> dict[str, Any]:
     """Parse the raw message into exactly two tickers and an optional focus."""
@@ -131,19 +130,14 @@ async def generate_comparison_node(state: CompareState, config: RunnableConfig) 
     model = state.get("llm_model")
     generator = structured_for_role(ComparisonCard, "commands", temperature=0.1, provider=provider, model=model)
     
-    prompt = f"""
-    You are an expert financial analyst. Please compare the following two stocks: {tickers[0]} and {tickers[1]}.
-    Focus on: {focus or 'overall fundamentals, recent performance, and valuation.'}
-    
-    Data for {tickers[0]}:
-    {json.dumps(market_data[tickers[0]])}
-    
-    Data for {tickers[1]}:
-    {json.dumps(market_data[tickers[1]])}
-    
-    Generate a structured ComparisonCard evaluating these two assets symmetrically.
-    For each dimension, state which asset has the stronger profile (lean), or if it's neutral.
-    """
+    prompt = prompts.render(
+        "commands/compare",
+        first=tickers[0],
+        second=tickers[1],
+        focus=focus or "overall fundamentals, recent performance, and valuation.",
+        first_data=json.dumps(market_data[tickers[0]]),
+        second_data=json.dumps(market_data[tickers[1]]),
+    )
     
     try:
         card = await generator.ainvoke(prompt, config)

@@ -1,5 +1,13 @@
 from __future__ import annotations
 
+import logging
+import re
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from app.evidence.schemas import EvidencePack
+
 """Evidence & Compliance validation library — Layer 2 / deterministic rules.
 
 Includes:
@@ -10,13 +18,8 @@ Includes:
   - Compliance audit logging using python's `logging` module (`paisa.compliance.audit`)
 """
 
-import logging
-import re
-from typing import Literal
 
-from pydantic import BaseModel, Field
 
-from app.evidence.schemas import EvidencePack
 
 audit_logger = logging.getLogger("paisa.compliance.audit")
 
@@ -39,45 +42,12 @@ class SufficiencyResult(BaseModel):
     is_sufficient: bool  # score >= threshold
 
 
-class PriceShockResult(BaseModel):
-    ticker: str
-    base_price: float
-    shocked_price: float
-    shock_pct: float
-    scenario_name: str
 
 
-class ScenarioEVResult(BaseModel):
-    base_case_target: float
-    base_case_prob: float
-    bull_case_target: float
-    bull_case_prob: float
-    bear_case_target: float
-    bear_case_prob: float
-    expected_value: float
-    expected_return_pct: float
 
 
 # ── 1. Freshness Audit & Logging ─────────────────────────────────────────────
 
-def check_data_freshness(pack: EvidencePack) -> dict[str, int]:
-    """Check count of items in each freshness tier and log compliance status."""
-    counts = {"same_day": 0, "this_week": 0, "stale": 0}
-    stale_items = []
-    
-    for item in pack.items:
-        counts[item.freshness] += 1
-        if item.freshness == "stale":
-            stale_items.append(item.id)
-            
-    audit_logger.info(
-        "Compliance Audit - Freshness Check | pack_id=%s target=%s counts=%s stale_items=%s",
-        pack.pack_id,
-        pack.target,
-        counts,
-        stale_items,
-    )
-    return counts
 
 
 def log_compliance_event(
@@ -209,50 +179,5 @@ def compute_evidence_sufficiency_score(
 
 # ── 4. Scenario EV & Price Shock Helpers ─────────────────────────────────────
 
-def apply_price_shock(
-    ticker: str,
-    base_price: float,
-    shock_pct: float,
-    scenario_name: str = "custom_shock",
-) -> PriceShockResult:
-    """Apply a price shock (e.g. -0.10 for -10%) to a base price."""
-    shocked_price = round(base_price * (1.0 + shock_pct), 2)
-    return PriceShockResult(
-        ticker=ticker,
-        base_price=base_price,
-        shocked_price=shocked_price,
-        shock_pct=shock_pct,
-        scenario_name=scenario_name,
-    )
 
 
-def compute_scenario_ev(
-    current_price: float,
-    base_target: float,
-    base_prob: float,
-    bull_target: float,
-    bull_prob: float,
-    bear_target: float,
-    bear_prob: float,
-) -> ScenarioEVResult:
-    """Calculate expected price and expected return % across 3 scenarios."""
-    prob_sum = base_prob + bull_prob + bear_prob
-    if abs(prob_sum - 1.0) > 1e-4:
-        # Normalize probabilities if they don't sum strictly to 1.0
-        base_prob = base_prob / prob_sum
-        bull_prob = bull_prob / prob_sum
-        bear_prob = bear_prob / prob_sum
-
-    ev = (base_target * base_prob) + (bull_target * bull_prob) + (bear_target * bear_prob)
-    expected_return_pct = round(((ev - current_price) / current_price) * 100.0, 2) if current_price > 0 else 0.0
-
-    return ScenarioEVResult(
-        base_case_target=base_target,
-        base_case_prob=base_prob,
-        bull_case_target=bull_target,
-        bull_case_prob=bull_prob,
-        bear_case_target=bear_target,
-        bear_case_prob=bear_prob,
-        expected_value=round(ev, 2),
-        expected_return_pct=expected_return_pct,
-    )

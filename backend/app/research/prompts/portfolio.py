@@ -2,37 +2,13 @@ from __future__ import annotations
 
 import json
 
+from app import prompts
 from app.evidence.schemas import EvidencePack
 from app.research.prompts import format_evidence_pack
 
-SYSTEM_PROMPT = """You are a chief investment officer (CIO) managing an equity portfolio.
-Your task is to synthesize the macro environment, sector reviews, and individual ticker syntheses, and recommend portfolio-level adjustments.
+SYSTEM_PROMPT = prompts.load("research/portfolio_system")
 
-CRITICAL INSTRUCTIONS:
-1. Every recommended adjustment, pick, risk assessment, and analysis narrative must cite relevant evidence using the stable citation ID in square brackets (e.g., [news_a1b2c3d4], [mkt_f1e2d3c4]).
-2. Leverage the correlation matrix and individual ticker recommendations to optimize risk concentration and factor exposures.
-3. Output MUST conform strictly to the required JSON schema.
-"""
-
-USER_TEMPLATE = """Macro Outlook Summary:
-Outlook: {macro_outlook}
-Drivers: {macro_drivers}
-
-Sector Outlines:
-{sector_outlines}
-
-Individual Stock Recommendations:
-{ticker_recommendations}
-
-Correlation Matrix of Returns (computed over historical bars):
-{correlation_matrix}
-
-Portfolio Evidence Pack (Macro and general context):
-{formatted_evidence}
-
-Generate a comprehensive PortfolioSynthesis JSON object based on the inputs above.
-Ensure that rationales for adjustments and analysis narratives contain explicit citations to the evidence IDs.
-"""
+USER_TEMPLATE = prompts.load("research/portfolio_user")
 
 
 def get_portfolio_messages(

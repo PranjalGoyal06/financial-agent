@@ -55,7 +55,6 @@ dev/
 │   ├── vite.config.ts          # Dev server + API proxy
 │   └── package.json
 ├── docs/                       # Project documentation
-├── experiments/                # One-off experiment scripts
 ├── sample_imports/             # Sample CSV tradebooks for testing
 ├── docker-compose.yml          # Postgres + ChromaDB containers
 ├── pyproject.toml              # Python project metadata + dependencies

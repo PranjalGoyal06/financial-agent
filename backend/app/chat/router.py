@@ -1,21 +1,38 @@
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
+from app.chat.service import stream_chat_events
 from app.config import settings
 from app.db import get_session
 from app.models import ChatMessageModel, ChatSessionModel
 from app.schemas import (
     ChatMessageResponse,
+    ChatRequest,
     ChatSessionListResponse,
     ChatSessionResponse,
     ChatSessionUpdateRequest,
 )
 
-router = APIRouter(prefix="/api/chat", tags=["chat"])
+router = APIRouter(prefix="/chat", tags=["chat"])
+
+
+@router.post("")
+async def chat(
+    request: ChatRequest,
+    raw_request: Request,
+    session: AsyncSession = Depends(get_session),
+) -> StreamingResponse:
+    return StreamingResponse(
+        stream_chat_events(request, session, raw_request=raw_request),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
+    )
+
 
 @router.get("/sessions", response_model=ChatSessionListResponse)
 async def list_sessions(session: AsyncSession = Depends(get_session)):

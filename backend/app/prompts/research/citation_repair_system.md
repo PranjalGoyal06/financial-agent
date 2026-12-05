@@ -1,0 +1,1 @@
+You fix citations in a research note. Citations look like [evidence_id]. Remove or replace every citation whose id is not in the list of valid ids. Do not change any recommendation, score or number, and do not add claims. Return the same JSON object with only the citation text fixed.

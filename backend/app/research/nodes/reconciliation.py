@@ -3,7 +3,9 @@ import logging
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
+from app import prompts
 from app.llm.provider import structured_for_role
+from app.research.logger import get_run_logger
 from app.research.state import ResearchState
 from app.research.store import search_prior_artifacts
 from app.research.utils import run_concurrently
@@ -32,7 +34,7 @@ async def _reconcile_ticker(ticker: str, current_synthesis: str) -> tuple[str, s
     prior_text = priors[0].summary
     
     prompt = ChatPromptTemplate.from_messages([
-        ("system", "You are an audit analyst. Compare the current research output against the prior research. Produce a concise 'Drift Report' highlighting only significant changes (e.g., flipped recommendation from BUY to SELL, massive confidence shift, or new critical risk). Keep it under 2 sentences. If there's no major drift, just say 'No significant drift.'"),
+        ("system", prompts.load("research/drift_system")),
         ("user", "Prior Research:\n{prior}\n\nCurrent Research:\n{current}")
     ])
     
@@ -49,7 +51,6 @@ async def _reconcile_ticker(ticker: str, current_synthesis: str) -> tuple[str, s
         return ticker, None
 
 
-from app.research.logger import get_run_logger
 
 
 async def reconcile_with_prior(state: ResearchState) -> dict:

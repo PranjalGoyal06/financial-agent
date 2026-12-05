@@ -1,15 +1,11 @@
 from __future__ import annotations
 
-import asyncio
 import logging
-from datetime import datetime, timezone
-
-import yfinance as yf
-from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.db import AsyncSessionLocal
 from app.instruments.identity import to_symbol
+from app.instruments.resolver import save_profile
+from app.market_data.service import market_data
 from app.models import InstrumentModel
 from app.research.logger import get_run_logger
 from app.research.state import ResearchState
@@ -19,121 +15,24 @@ from app.watchlist.service import get_watchlist
 logger = logging.getLogger(__name__)
 
 
-def _fetch_yf_metadata(ticker: str) -> dict:
-    """Synchronous yfinance call to retrieve instrument metadata."""
-    try:
-        t = yf.Ticker(to_symbol(ticker))
-        info = t.info
-        
-        market_cap = info.get("marketCap")
-        market_cap_bucket = None
-        if market_cap:
-            if market_cap > 200_000_000_000:
-                market_cap_bucket = "Large Cap"
-            elif market_cap >= 50_000_000_000:
-                market_cap_bucket = "Mid Cap"
-            else:
-                market_cap_bucket = "Small Cap"
-
-        return {
-            "canonical_ticker": ticker.split(".")[0],
-            "display_name": info.get("shortName"),
-            "company_name": info.get("longName"),
-            "sector": info.get("sector"),
-            "industry": info.get("industry"),
-            "market_cap": market_cap,
-            "market_cap_bucket": market_cap_bucket,
-            "country": info.get("country"),
-            "currency": info.get("currency"),
-            "exchange": info.get("exchange") or ("NSE" if ticker.upper().endswith(".NS") else "BSE"),
-            "quote_type": info.get("quoteType"),
-            "website": info.get("website"),
-            "summary": info.get("longBusinessSummary"),
-            "full_time_employees": info.get("fullTimeEmployees"),
-            "raw_yfinance_info": info,
-        }
-    except Exception as exc:
-        logger.warning("yfinance metadata fetch failed for %r: %s", ticker, exc)
-        return {
-            "canonical_ticker": ticker.split(".")[0],
-            "display_name": ticker,
-            "company_name": ticker,
-            "exchange": "NSE" if ticker.upper().endswith(".NS") else "BSE",
-        }
-
-
 async def _resolve_ticker_sector(ticker: str) -> tuple[str, str]:
-    """Retrieve name and sector for a ticker.
-
-    Tries to read from the local ``instruments`` cache table first.
-    If missing or sector is null, falls back to yfinance and updates the cache.
-    """
-    ticker = ticker.upper()
-    
-    # 1. Check local DB cache
+    """Name and sector for a ticker: the instruments table first, else the cached profile."""
+    symbol = to_symbol(ticker)
     async with AsyncSessionLocal() as session:
-        stmt = select(InstrumentModel).where(InstrumentModel.ticker == ticker)
-        res = await session.execute(stmt)
-        inst = res.scalar_one_or_none()
-
+        inst = await session.get(InstrumentModel, symbol)
     if inst and inst.sector and inst.sector != "Unknown":
         return inst.display_name or inst.company_name or inst.ticker, inst.sector
 
-    # 2. Fall back to yfinance
-    metadata = await asyncio.to_thread(_fetch_yf_metadata, ticker)
-    display_name = metadata.get("display_name") or metadata.get("company_name") or ticker
-    sector = metadata.get("sector") or "Diversified"
-
-    # 3. Upsert into instruments table
+    try:
+        profile = await market_data().get_profile(symbol)
+    except Exception as exc:
+        logger.warning("Profile lookup failed for %s: %s", symbol, exc)
+        return symbol, "Diversified"
     async with AsyncSessionLocal() as session:
-        async with session.begin():
-            insert_stmt = (
-                pg_insert(InstrumentModel)
-                .values(
-                    ticker=ticker,
-                    canonical_ticker=metadata.get("canonical_ticker"),
-                    display_name=metadata.get("display_name"),
-                    company_name=metadata.get("company_name"),
-                    sector=metadata.get("sector"),
-                    industry=metadata.get("industry"),
-                    market_cap=metadata.get("market_cap"),
-                    market_cap_bucket=metadata.get("market_cap_bucket"),
-                    country=metadata.get("country"),
-                    currency=metadata.get("currency"),
-                    exchange=metadata.get("exchange"),
-                    quote_type=metadata.get("quote_type"),
-                    website=metadata.get("website"),
-                    summary=metadata.get("summary"),
-                    full_time_employees=metadata.get("full_time_employees"),
-                    raw_yfinance_info=metadata.get("raw_yfinance_info", {}),
-                    last_synced_at=datetime.now(timezone.utc),
-                )
-                .on_conflict_do_update(
-                    index_elements=["ticker"],
-                    set_={
-                        "canonical_ticker": metadata.get("canonical_ticker"),
-                        "display_name": metadata.get("display_name"),
-                        "company_name": metadata.get("company_name"),
-                        "sector": metadata.get("sector"),
-                        "industry": metadata.get("industry"),
-                        "market_cap": metadata.get("market_cap"),
-                        "market_cap_bucket": metadata.get("market_cap_bucket"),
-                        "country": metadata.get("country"),
-                        "currency": metadata.get("currency"),
-                        "exchange": metadata.get("exchange"),
-                        "quote_type": metadata.get("quote_type"),
-                        "website": metadata.get("website"),
-                        "summary": metadata.get("summary"),
-                        "full_time_employees": metadata.get("full_time_employees"),
-                        "raw_yfinance_info": metadata.get("raw_yfinance_info", {}),
-                        "last_synced_at": datetime.now(timezone.utc),
-                    },
-                )
-            )
-            await session.execute(insert_stmt)
-
-    logger.info("Resolved metadata for %s | sector=%s (saved to cache)", ticker, sector)
-    return display_name, sector
+        await save_profile(session, profile)
+        await session.commit()
+    logger.info("Resolved metadata for %s | sector=%s", symbol, profile.sector)
+    return profile.display_name or profile.company_name or symbol, profile.sector or "Diversified"
 
 
 async def plan_macro_sector(state: ResearchState) -> dict:

@@ -6,7 +6,6 @@ from app.create_artifact.nodes import (
     interpret_request_node,
     persist_file_node,
     render_card_node,
-    validate_citations_node,
 )
 from app.create_artifact.state import CreateArtifactState
 
@@ -24,7 +23,6 @@ builder = StateGraph(CreateArtifactState)
 builder.add_node("interpret_request", interpret_request_node)
 builder.add_node("gather_evidence", gather_evidence_node)
 builder.add_node("generate_content", generate_content_node)
-builder.add_node("validate_citations", validate_citations_node)
 builder.add_node("persist_file", persist_file_node)
 builder.add_node("render_card", render_card_node)
 
@@ -39,8 +37,7 @@ builder.add_conditional_edges(
     }
 )
 builder.add_edge("gather_evidence", "generate_content")
-builder.add_edge("generate_content", "validate_citations")
-builder.add_edge("validate_citations", "persist_file")
+builder.add_edge("generate_content", "persist_file")
 builder.add_edge("persist_file", "render_card")
 builder.add_edge("render_card", END)
 

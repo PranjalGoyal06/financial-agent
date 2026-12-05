@@ -43,7 +43,9 @@ async def get_cached(
     snapshot = result.scalar_one_or_none()
     if snapshot is None:
         return None
-    return json.loads(snapshot.payload_json)
+    payload = snapshot.payload_json
+    # Rows written before the JSONB fix hold a JSON string.
+    return json.loads(payload) if isinstance(payload, str) else payload
 
 
 async def put_cache(
@@ -63,14 +65,14 @@ async def put_cache(
     (async with session.begin()).
     """
     now = datetime.now(timezone.utc)
-    payload_str = json.dumps(payload, default=str)
+    payload_doc = json.loads(json.dumps(payload, default=str))
     stmt = (
         pg_insert(MarketSnapshotModel)
         .values(
             ticker=ticker,
             snapshot_type=snapshot_type,
             params_hash=params_hash,
-            payload_json=payload_str,
+            payload_json=payload_doc,
             provider=provider,
             fetched_at=now,
             fresh_until=fresh_until,
@@ -78,7 +80,7 @@ async def put_cache(
         .on_conflict_do_update(
             index_elements=["params_hash"],
             set_={
-                "payload_json": payload_str,
+                "payload_json": payload_doc,
                 "fetched_at": now,
                 "fresh_until": fresh_until,
             },

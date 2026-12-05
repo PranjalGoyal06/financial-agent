@@ -1,19 +1,16 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.instruments.resolver import ensure_instrument
-from app.models import (
-    HoldingModel,
-    PortfolioImportModel,
-    PortfolioModel,
-    UserModel,
-)
+from app.market_data.service import market_data
+from app.models import HoldingModel, PortfolioImportModel
+from app.portfolio import repository as repo
 from app.portfolio.fifo import match_fifo
 from app.portfolio_parser import CsvFieldError, parse_portfolio_csv
 
@@ -42,7 +39,7 @@ async def replace_portfolio_from_csv(
         raise PortfolioValidationError(result.errors)
 
     async with session.begin():
-        portfolio = await ensure_default_portfolio(session, user_id)
+        portfolio = await repo.ensure_default_portfolio(session, user_id)
         portfolio_import = PortfolioImportModel(
             portfolio_id=portfolio.id,
             source_filename=source_filename,
@@ -53,9 +50,7 @@ async def replace_portfolio_from_csv(
         session.add(portfolio_import)
         await session.flush()
 
-        await session.execute(
-            delete(HoldingModel).where(HoldingModel.portfolio_id == portfolio.id)
-        )
+        await repo.delete_holdings(session, portfolio.id)
         
         fifo = match_fifo(result.holdings)
         first_trade = {}
@@ -100,13 +95,8 @@ async def replace_portfolio_from_csv(
 
 async def get_portfolio(session: AsyncSession, *, user_id: str) -> dict[str, Any]:
     async with session.begin():
-        portfolio = await ensure_default_portfolio(session, user_id)
-        holdings_result = await session.execute(
-            select(HoldingModel)
-            .where(HoldingModel.portfolio_id == portfolio.id)
-            .order_by(HoldingModel.created_at, HoldingModel.canonical_ticker)
-        )
-        holdings = list(holdings_result.scalars())
+        portfolio = await repo.ensure_default_portfolio(session, user_id)
+        holdings = await repo.list_holdings(session, portfolio.id)
 
     return {
         "user_id": user_id,
@@ -118,27 +108,92 @@ async def get_portfolio(session: AsyncSession, *, user_id: str) -> dict[str, Any
     }
 
 
-async def ensure_default_portfolio(
-    session: AsyncSession,
-    user_id: str,
-) -> PortfolioModel:
-    user = await session.get(UserModel, user_id)
-    if user is None:
-        user = UserModel(id=user_id)
-        session.add(user)
-        await session.flush()
+async def get_ticker_recommendation(session: AsyncSession, ticker: str) -> dict | None:
+    """The latest research verdict for a ticker, or None if it was never researched."""
+    artifact = await repo.latest_ticker_artifact(session, ticker)
+    if artifact is None:
+        return None
+    meta = artifact.meta
+    return {
+        "ticker": ticker,
+        "recommendation": meta.get("recommendation"),
+        "confidence_score": meta.get("confidence_score"),
+        "last_updated": artifact.created_at,
+        "run_id": artifact.source_ref_id,
+    }
 
-    portfolio_result = await session.execute(
-        select(PortfolioModel).where(PortfolioModel.user_id == user_id).limit(1)
-    )
-    portfolio = portfolio_result.scalar_one_or_none()
-    if portfolio is not None:
-        return portfolio
 
-    portfolio = PortfolioModel(user_id=user_id, name="Default Portfolio")
-    session.add(portfolio)
-    await session.flush()
-    return portfolio
+async def _quote_with_sparkline(symbol: str) -> dict[str, Any]:
+    md = market_data()
+    try:
+        quote = (await md.get_quote(symbol)).model_dump(mode="json")
+    except Exception as exc:
+        return {"error": str(exc)}
+    try:
+        hist = await md.get_historical(symbol, "1mo", "1d")
+        quote["sparkline"] = [round(float(b.close), 2) for b in hist.bars]
+    except Exception:
+        quote["sparkline"] = []
+    return quote
+
+
+def _priced_tickers(holdings: list[dict[str, Any]]) -> list[str]:
+    return list(dict.fromkeys(
+        h["canonical_ticker"] for h in holdings
+        if h.get("canonical_ticker") and h.get("asset_class") in ("equity", "etf")
+    ))
+
+
+async def get_portfolio_quotes(session: AsyncSession, *, user_id: str) -> dict[str, Any]:
+    holdings = (await get_portfolio(session, user_id=user_id))["holdings"]
+    tickers = _priced_tickers(holdings)
+    results = await asyncio.gather(*(_quote_with_sparkline(t) for t in tickers))
+    return dict(zip(tickers, results))
+
+
+async def get_valued_portfolio(session: AsyncSession, *, user_id: str) -> dict[str, Any]:
+    """Holdings with market value, unrealised P&L and the latest research verdict."""
+    data = await get_portfolio(session, user_id=user_id)
+    holdings = data["holdings"]
+    realized = float(data.get("realized_pnl", 0))
+    tickers = _priced_tickers(holdings)
+
+    quotes = dict(zip(tickers, await asyncio.gather(*(_quote_with_sparkline(t) for t in tickers))))
+    recs = {t: await get_ticker_recommendation(session, t) for t in tickers}
+
+    total_value = total_invested = 0.0
+    rows = []
+    for h in holdings:
+        ticker = h.get("canonical_ticker")
+        price = quotes.get(ticker, {}).get("price")
+        rec = recs.get(ticker) or {}
+        qty, avg_cost = float(h.get("quantity", 0)), float(h.get("avg_cost", 0))
+        invested = qty * avg_cost
+        market_value = pnl_pct = None
+        if price is not None:
+            market_value = qty * float(price)
+            if invested > 0:
+                pnl_pct = (market_value - invested) / invested * 100
+            total_value += market_value
+            total_invested += invested
+        rows.append({
+            **h,
+            "market_value": market_value,
+            "unrealized_pnl_pct": pnl_pct,
+            "recommendation": rec.get("recommendation"),
+            "confidence_score": rec.get("confidence_score"),
+            "last_updated": rec["last_updated"].isoformat() if rec.get("last_updated") else None,
+            "run_id": rec.get("run_id"),
+        })
+
+    return {
+        "summary": {
+            "total_market_value": total_value,
+            "total_unrealized_pnl": total_value - total_invested if total_invested > 0 else 0.0,
+            "realized_pnl": realized,
+        },
+        "holdings": rows,
+    }
 
 
 def _holding_response(holding: HoldingModel) -> dict[str, Any]:

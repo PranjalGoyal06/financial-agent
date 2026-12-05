@@ -23,7 +23,7 @@ from app.models import (
     ResearchScheduleModel,
     utc_now,
 )
-from app.portfolio.lib import get_ticker_recommendation
+from app.portfolio.service import get_ticker_recommendation
 from app.research.graph import build_research_graph
 from app.research.logger import (
     cleanup_sse_queue,
@@ -34,7 +34,7 @@ from app.research.logger import (
 from app.watchlist.service import get_watchlist
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/api/research", tags=["Research"])
+router = APIRouter(prefix="/research", tags=["Research"])
 
 # Compiled graph singleton
 _research_graph = build_research_graph().compile()

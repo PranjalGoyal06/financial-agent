@@ -15,7 +15,7 @@ from app.watchlist.service import (
     rename_watchlist,
 )
 
-router = APIRouter(prefix="/api/watchlists", tags=["watchlists"])
+router = APIRouter(prefix="/watchlists", tags=["watchlists"])
 
 class WatchlistCreateRequest(BaseModel):
     name: str

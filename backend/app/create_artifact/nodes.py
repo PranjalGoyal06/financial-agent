@@ -6,11 +6,12 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.prebuilt import create_react_agent
 
+from app import prompts
+from app.chat.tools import AGENT_TOOLS
 from app.compare.schemas import CardEnvelope
 from app.create_artifact.schemas import ArtifactCard, ArtifactIntent
 from app.create_artifact.state import CreateArtifactState
 from app.db import AsyncSessionLocal
-from app.graph import AGENT_TOOLS
 from app.llm.provider import model_for_role, structured_for_role
 from app.models import Artifact, AuditEventModel
 
@@ -28,12 +29,7 @@ async def interpret_request_node(state: CreateArtifactState, config: RunnableCon
     if last_msg.startswith("/create-artifact"):
         last_msg = last_msg.replace("/create-artifact", "").strip()
 
-    sys_prompt = """You are parsing a request to create a financial artifact (markdown document).
-    Determine if the request requires fetching fresh market data/news, or if it can be fulfilled just by summarizing the existing conversation context.
-    Also, generate a suitable title and filename.
-    
-    CRITICAL INSTRUCTION: You must call the provided tool/function to output the extracted JSON result. Do not output conversational text.
-    """
+    sys_prompt = prompts.load("create_artifact/interpret")
     
     res = await llm.ainvoke([SystemMessage(content=sys_prompt), HumanMessage(content=last_msg)])
     return {"intent": res}
@@ -45,10 +41,7 @@ async def gather_evidence_node(state: CreateArtifactState, config: RunnableConfi
         
     llm = model_for_role("commands", temperature=0.1)
     
-    sys_prompt = """You are a financial research assistant gathering data for a report.
-    Use your tools to execute the provided search queries and gather the necessary financial data.
-    Do not write the final report, just gather the data using tools and output a summary of your findings.
-    """
+    sys_prompt = prompts.load("create_artifact/gather")
     
     agent = create_react_agent(llm, tools=AGENT_TOOLS, prompt=SystemMessage(content=sys_prompt))
     
@@ -69,9 +62,7 @@ async def generate_content_node(state: CreateArtifactState, config: RunnableConf
     
     llm = model_for_role("commands", temperature=0.4)
     
-    sys_prompt = f"""You are generating a markdown artifact titled '{intent.title}'.
-    Format the output strictly as Markdown. Do not include markdown code block wrappers (like ```markdown), just output the raw markdown.
-    """
+    sys_prompt = prompts.render("create_artifact/generate", title=intent.title)
     
     # Provide the context
     context_msg = "Here is the existing conversation context:\n"
@@ -94,10 +85,6 @@ async def generate_content_node(state: CreateArtifactState, config: RunnableConf
     
     return {"markdown_content": res.content}
 
-async def validate_citations_node(state: CreateArtifactState, config: RunnableConfig) -> dict:
-    # In a full implementation, we'd extract [id] tags and check against the evidence pack.
-    # For now, we'll just pass through.
-    return {}
 
 async def persist_file_node(state: CreateArtifactState, config: RunnableConfig) -> dict:
     intent = state.get("intent")

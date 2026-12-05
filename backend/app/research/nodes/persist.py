@@ -3,13 +3,13 @@ from __future__ import annotations
 import logging
 
 from app.db import AsyncSessionLocal
+from app.research.logger import get_run_logger
 from app.research.state import ResearchState
 from app.research.store import save_research_artifact
 
 logger = logging.getLogger(__name__)
 
 
-from app.research.logger import get_run_logger
 
 
 async def persist_node(state: ResearchState) -> dict:

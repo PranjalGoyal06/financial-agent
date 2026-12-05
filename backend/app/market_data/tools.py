@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import json
 
 from langchain_core.tools import ToolException, tool
@@ -8,16 +7,10 @@ from sqlalchemy import select
 
 from app.db import AsyncSessionLocal
 from app.instruments.resolver import resolve_instrument
-from app.market_data.provider import (
-    ProviderError,
-    TickerNotFoundError,
-    YFinanceProvider,
-)
+from app.market_data.provider import ProviderError, TickerNotFoundError
 from app.market_data.schemas import HistoricalDataResponse, MarketQuote
+from app.market_data.service import market_data
 from app.models import InstrumentModel
-
-# Singleton provider — same as the one used by the router.
-_provider = YFinanceProvider()
 
 # ── Tool descriptions ─────────────────────────────────────────────────────────
 #
@@ -69,7 +62,7 @@ async def get_quote_tool(ticker: str) -> str:
     """Get the current price snapshot for an NSE (.NS) or BSE (.BO) ticker."""
     ticker = ticker.upper()
     try:
-        quote: MarketQuote = await asyncio.to_thread(_provider.get_quote, ticker)
+        quote: MarketQuote = await market_data().get_quote(ticker)
         return quote.model_dump_json()
     except TickerNotFoundError as exc:
         raise ToolException(f"Ticker '{ticker}' not found on the exchange.") from exc
@@ -86,9 +79,7 @@ async def get_historical_data_tool(
     """Get OHLCV price bars for an NSE (.NS) or BSE (.BO) ticker."""
     ticker = ticker.upper()
     try:
-        hist: HistoricalDataResponse = await asyncio.to_thread(
-            _provider.get_historical, ticker, period, interval
-        )
+        hist: HistoricalDataResponse = await market_data().get_historical(ticker, period, interval)
         # Return a concise summary rather than the full bars list to keep the
         # LLM context window manageable. The raw bars are available via the
         # /tools/historical-data endpoint if the UI needs to render them.
@@ -138,7 +129,7 @@ async def get_fundamentals_tool(ticker: str) -> str:
     """Get key fundamental metrics (valuation, margins, growth) for an equity ticker."""
     ticker = ticker.upper()
     try:
-        fund = await asyncio.to_thread(_provider.get_fundamentals, ticker)
+        fund = await market_data().get_fundamentals(ticker)
         return fund.model_dump_json()
     except TickerNotFoundError as exc:
         raise ToolException(f"Ticker '{ticker}' not found on the exchange.") from exc

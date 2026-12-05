@@ -21,11 +21,11 @@ from app.briefing.schemas import (
     PortfolioNetPnl,
     VixMetric,
 )
-from app.market_data.provider import YFinanceProvider
+from app.market_data.service import market_data
 from app.models import Artifact, HoldingModel, PortfolioModel
+from app.portfolio.repository import held_tickers
 
 logger = logging.getLogger(__name__)
-_provider = YFinanceProvider()
 
 
 def _get_relative_time_string(dt: datetime) -> str:
@@ -88,7 +88,7 @@ async def _fetch_climate_data(session: AsyncSession, user_id: str) -> ClimateDat
     # 1. Fetch Nifty and VIX
     async def _safe_quote(ticker: str):
         try:
-            quote = await asyncio.to_thread(_provider.get_quote, ticker)
+            quote = await market_data().get_quote(ticker)
             return quote
         except Exception as e:
             logger.warning("Failed to fetch quote for %s: %s", ticker, e)
@@ -195,13 +195,7 @@ async def get_briefing_data(session: AsyncSession, user_id: str) -> BriefingResp
         tickers_analyzed = len(ticker_artifacts)
         
         # We need to compute total reviewed based on holdings actually reviewed
-        stmt_holdings = (
-            select(HoldingModel.canonical_ticker)
-            .join(PortfolioModel, HoldingModel.portfolio_id == PortfolioModel.id)
-            .where(PortfolioModel.user_id == user_id)
-        )
-        res_holdings = await session.execute(stmt_holdings)
-        holdings_tickers = {row[0] for row in res_holdings.all() if row[0]}
+        holdings_tickers = set(await held_tickers(session, user_id))
 
         reviewed_holdings = [a for a in ticker_artifacts if a._meta.get("target") in holdings_tickers]
         total_reviewed = len(reviewed_holdings)

@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.instruments.identity import to_symbol
 from app.instruments.resolver import ensure_instrument
-from app.models import HoldingModel, PortfolioModel, WatchlistItem, WatchlistModel
+from app.models import WatchlistItem, WatchlistModel
+from app.portfolio.repository import held_tickers
 
 logger = logging.getLogger(__name__)
 
@@ -74,13 +75,7 @@ async def get_watchlist(session: AsyncSession, user_id: str, watchlist_id: str |
 
     if wl_type == "portfolio":
         # Dynamic from holdings
-        holdings_stmt = (
-            select(HoldingModel.canonical_ticker)
-            .join(PortfolioModel, HoldingModel.portfolio_id == PortfolioModel.id)
-            .where(PortfolioModel.user_id == user_id)
-        )
-        holdings_res = await session.execute(holdings_stmt)
-        tickers = {row[0] for row in holdings_res.all() if row[0]}
+        tickers = set(await held_tickers(session, user_id))
     else:
         # Custom from items
         watchlist_stmt = select(WatchlistItem.canonical_ticker).where(

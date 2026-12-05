@@ -3,8 +3,10 @@ import logging
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
+from app import prompts
 from app.evidence.lib import compute_evidence_sufficiency_score
 from app.llm.provider import structured_for_role
+from app.research.logger import get_run_logger
 from app.research.state import ResearchState
 from app.research.utils import run_concurrently
 
@@ -20,7 +22,7 @@ class FollowUpQueries(BaseModel):
 async def _generate_follow_up(ticker: str, pack_summary: str) -> list[str]:
     """Generates targeted follow-up queries using a local LLM."""
     prompt = ChatPromptTemplate.from_messages([
-        ("system", "You are a research analyst reviewing an initial evidence pack for a stock. Generate 1 to 3 highly targeted search queries to fill any critical gaps (e.g. recent management commentary, specific risk factors). Return ONLY the JSON array."),
+        ("system", prompts.load("research/triage_followup_system")),
         ("user", "Ticker: {ticker}\n\nCurrent Evidence Summary:\n{pack_summary}")
     ])
     
@@ -36,7 +38,6 @@ async def _generate_follow_up(ticker: str, pack_summary: str) -> list[str]:
         return []
 
 
-from app.research.logger import get_run_logger
 
 
 async def evidence_triage(state: ResearchState) -> dict:

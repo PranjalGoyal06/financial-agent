@@ -20,3 +20,4 @@ vite.config.d.ts
 .env
 .env.*
 !.env.example
+backend/SamsungPractice/

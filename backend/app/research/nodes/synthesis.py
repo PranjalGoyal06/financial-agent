@@ -3,17 +3,25 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from datetime import datetime, timezone
 from typing import Any
 
+from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
+from app import prompts
+from app.evidence.schemas import EvidenceItem, EvidencePack
 from app.llm.provider import structured_for_role
+from app.market_data.schemas import HistoricalBar
+from app.market_data.service import market_data
+from app.quant.lib import compute_correlation_matrix
 from app.research.citations import enforce_citations
 from app.research.logger import get_run_logger
 from app.research.prompts.macro import get_macro_messages
 from app.research.prompts.portfolio import get_portfolio_messages
 from app.research.prompts.sector import get_sector_messages
 from app.research.schemas import (
+    FrontierTickerSynthesis,
     MacroSynthesis,
     PortfolioSynthesis,
     SectorSynthesis,
@@ -122,9 +130,7 @@ async def sector_synthesis_node(state: ResearchState) -> dict:
     return result
 
 
-from langchain_core.prompts import ChatPromptTemplate
 
-from app.research.schemas import FrontierTickerSynthesis
 
 
 class _DraftCritique(BaseModel):
@@ -175,7 +181,7 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
     run_logger = get_run_logger(state.get("run_id"))
     run_logger.log_event("ts_draft", "node_start", f"Drafting thesis for {ticker}")
     draft_prompt = ChatPromptTemplate.from_messages([
-        ("system", "You are an equity analyst. Draft a comprehensive thesis. Crucially, start with the BEAR CASE and KILL THE COMPANY risk before any bull case. Always assign a realistic confidence_score between 50 and 95 reflecting your conviction level (e.g., 80 for high conviction, 60 for moderate). Return the TickerSynthesis JSON."),
+        ("system", prompts.load("research/ticker_draft_system")),
         ("user", "Ticker: {ticker}\n\nCompany Metadata:\n{metadata}\n\nSector Context: {sector_summary}\n\nEvidence:\n{evidence}")
     ])
     draft_model = structured_for_role(TickerSynthesis, "research_analysis", temperature=0.1)
@@ -197,7 +203,7 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
     # 3b. Adversarial Critique (Tier 2 Nemotron)
     run_logger.log_event("ts_critique", "node_start", f"Critiquing thesis for {ticker}")
     critique_prompt = ChatPromptTemplate.from_messages([
-        ("system", "You are a red-team analyst. Critique this draft thesis. Identify logical leaps, missing risks, or unwarranted optimism. Extract weaknesses as a list of strings."),
+        ("system", prompts.load("research/ticker_critique_system")),
         ("user", "Draft Thesis:\n{draft}\n\nEvidence:\n{evidence}")
     ])
     critique_model = structured_for_role(_DraftCritique, "research_analysis", temperature=0.2)
@@ -218,7 +224,7 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
     # 3c. Revised Thesis (Tier 2 Nemotron)
     run_logger.log_event("ts_revise", "node_start", f"Revising thesis for {ticker}")
     revise_prompt = ChatPromptTemplate.from_messages([
-        ("system", "You are the original equity analyst. Revise your draft thesis to address the red-team critiques. Defend your stance or adjust your recommendation/confidence. Ensure confidence_score is a realistic integer between 50 and 95. Return the TickerSynthesis JSON."),
+        ("system", prompts.load("research/ticker_revise_system")),
         ("user", "Draft Thesis:\n{draft}\n\nCritiques:\n{critiques}\n\nEvidence:\n{evidence}")
     ])
     revise_model = structured_for_role(TickerSynthesis, "research_analysis", temperature=0.1)
@@ -239,7 +245,7 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
     # 3d. Frontier Judgment (CIO - Tier 3 Gemini)
     run_logger.log_event("ts_cio", "node_start", f"CIO judgment for {ticker}")
     cio_prompt = ChatPromptTemplate.from_messages([
-        ("system", "You are the Chief Investment Officer. Review the analyst's revised thesis. You hold final veto power. Adjust the recommendation or confidence if the evidence doesn't support the analyst's conviction. Explicitly state what changed and why. Return the FrontierTickerSynthesis JSON."),
+        ("system", prompts.load("research/ticker_cio_system")),
         ("user", "Revised Thesis:\n{revised}\n\nEvidence:\n{evidence}")
     ])
     cio_model = structured_for_role(FrontierTickerSynthesis, "research_cio", temperature=0.1)
@@ -323,12 +329,7 @@ async def ticker_synthesis_node(state: ResearchState) -> dict:
     return result
 
 
-from datetime import datetime, timezone
 
-from app.evidence.schemas import EvidenceItem, EvidencePack
-from app.market_data.provider import YFinanceProvider
-from app.market_data.schemas import HistoricalBar
-from app.quant.lib import compute_correlation_matrix
 
 
 async def portfolio_synthesis_node(state: ResearchState) -> dict:
@@ -478,11 +479,9 @@ async def _fetch_correlation_bars(tickers: list[str]) -> dict[str, list[Historic
     compute_correlation_matrix aligns returns by date, so it needs real
     HistoricalBar objects; passing bare close lists made every pair fail.
     """
-    provider = YFinanceProvider()
-
     async def _one(ticker: str) -> tuple[str, list[HistoricalBar]]:
         try:
-            hist = await asyncio.to_thread(provider.get_historical, ticker, "3mo", "1d")
+            hist = await market_data().get_historical(ticker, "3mo", "1d")
             return ticker, list(hist.bars)
         except Exception as exc:  # one bad ticker must not drop the whole matrix
             logger.warning("Correlation history unavailable for %s: %s", ticker, exc)

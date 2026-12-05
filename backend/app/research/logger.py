@@ -144,37 +144,6 @@ class ResearchRunLogger:
         _ensure_global_db_worker()
         _DB_QUEUE.put_nowait((self, event))
 
-    def log_llm_call(
-        self,
-        node: str,
-        model_name: str,
-        prompt_preview: str,
-        response_preview: str,
-        latency_ms: float | None = None,
-        status: Literal["SUCCESS", "FAILED", "FALLBACK"] = "SUCCESS",
-        metadata: dict[str, Any] | None = None,
-        target: str | None = None,
-    ) -> None:
-        """Log an internal LLM call trace."""
-        payload = {
-            "model_name": model_name,
-            "prompt_preview": prompt_preview[:500] if prompt_preview else "",
-            "response_preview": response_preview[:500] if response_preview else "",
-            "latency_ms": latency_ms,
-            "status": status,
-        }
-        if metadata:
-            payload.update(metadata)
-            
-        level = "WARNING" if status == "FALLBACK" else ("ERROR" if status == "FAILED" else "INFO")
-        self.log_event(
-            node=node,
-            event_type="llm_call",
-            summary=f"LLM Call ({model_name}) -> {status}",
-            payload=payload,
-            level=level,
-            target=target,
-        )
 
     def log_api_traffic(
         self,

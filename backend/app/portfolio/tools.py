@@ -5,7 +5,7 @@ import json
 from langchain_core.tools import ToolException, tool
 
 from app.db import AsyncSessionLocal
-from app.portfolio.lib import get_ticker_recommendation
+from app.portfolio.service import get_ticker_recommendation
 
 _REC_DESC = (
     "Retrieve the latest deep research recommendation and analysis summary "

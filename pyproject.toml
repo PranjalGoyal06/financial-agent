@@ -49,10 +49,11 @@ target-version = "py311"
 select = ["E", "F", "I"]
 # Long lines are left to a later `ruff format` pass rather than hand-wrapped.
 # E402 (late imports) is cleaned up during the Phase 3 restructure.
-ignore = ["E501", "E402"]
+ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
 "backend/migrations/env.py" = ["E402"]
+"backend/tests/conftest.py" = ["E402"]  # DATABASE_URL must be set before the app is imported
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

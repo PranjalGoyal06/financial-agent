@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 _NO_PORTFOLIO = "No portfolio data available."
 _PORTFOLIO_PATCH = patch(
-    "app.main._build_portfolio_context",
+    "app.chat.service.build_portfolio_context",
     new_callable=AsyncMock,
     return_value=_NO_PORTFOLIO,
 )
@@ -73,7 +73,7 @@ def test_chat_streams_token_and_final_events(client: TestClient) -> None:
     stub = _make_agent_stub(_token_events("Hello world"))
 
     with (
-        patch("app.main.get_agent", return_value=stub),
+        patch("app.chat.service.build_agent", return_value=stub),
         _PORTFOLIO_PATCH,
     ):
         response = client.post("/api/chat", json={"message": "Hello"})
@@ -103,7 +103,7 @@ def test_chat_streams_tool_call_events(client: TestClient) -> None:
     )
 
     with (
-        patch("app.main.get_agent", return_value=stub),
+        patch("app.chat.service.build_agent", return_value=stub),
         _PORTFOLIO_PATCH,
     ):
         response = client.post("/api/chat", json={"message": "INFY price?"})
@@ -118,7 +118,7 @@ def test_chat_streams_error_when_llm_unconfigured(client: TestClient) -> None:
     """Verify that ValueError from LLM configuration is streamed as an SSE error."""
     with (
         patch(
-            "app.main.get_agent",
+            "app.chat.service.build_agent",
             side_effect=ValueError("Groq API key or model is not configured."),
         ),
         _PORTFOLIO_PATCH,
@@ -141,7 +141,7 @@ def test_chat_streams_error_on_graph_failure(client: TestClient) -> None:
     stub.astream_events = _bad_astream
 
     with (
-        patch("app.main.get_agent", return_value=stub),
+        patch("app.chat.service.build_agent", return_value=stub),
         _PORTFOLIO_PATCH,
     ):
         response = client.post("/api/chat", json={"message": "Hello"})
@@ -160,7 +160,7 @@ def test_chat_rejects_empty_message(client: TestClient) -> None:
 @pytest.mark.asyncio
 async def test_stream_chat_events_stops_on_client_disconnect() -> None:
     """Verify that stream_chat_events halts streaming when client disconnects."""
-    from app.main import stream_chat_events
+    from app.chat.service import stream_chat_events
     from app.schemas import ChatRequest
 
     events_yielded = []
@@ -182,7 +182,9 @@ async def test_stream_chat_events_stops_on_client_disconnect() -> None:
     req = ChatRequest(message="Test disconnect")
 
     with (
-        patch("app.main.get_agent", return_value=stub),
+        patch("app.chat.service.build_agent", return_value=stub),
+        patch("app.chat.service.ensure_session", new_callable=AsyncMock),
+        patch("app.chat.service.load_history", new_callable=AsyncMock, return_value=[]),
         _PORTFOLIO_PATCH,
     ):
         async for chunk in stream_chat_events(req, session=AsyncMock(), raw_request=mock_request):

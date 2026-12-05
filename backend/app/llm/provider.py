@@ -156,6 +156,26 @@ def route_for(role: Role) -> list[ModelSpec]:
     return parse_route(route)
 
 
+def default_model(provider: str) -> str | None:
+    return {
+        "groq": settings.groq_model,
+        "gemini": settings.gemini_model,
+        "ollama": settings.ollama_model,
+        "ollama_cloud": settings.ollama_cloud_model,
+    }.get(provider)
+
+
+def provider_models(provider: str) -> list[str]:
+    """Models offered for a provider: its default first, then LLM_MODELS_<PROVIDER>."""
+    extra = getattr(settings, f"llm_models_{provider}", "") or ""
+    models = [default_model(provider), *(m.strip() for m in extra.split(","))]
+    return list(dict.fromkeys(m for m in models if m))
+
+
+def is_provider_configured(provider: str) -> bool:
+    return _is_configured(ModelSpec(provider))
+
+
 def _is_configured(spec: ModelSpec) -> bool:
     if spec.provider == "groq":
         return bool(settings.groq_api_key)
@@ -197,7 +217,7 @@ def get_chat_model(
     resolved = (provider or settings.llm_provider).lower()
 
     if resolved == "groq":
-        target = model or settings.groq_model
+        target = model or default_model("groq")
         if not settings.groq_api_key or not target:
             raise ValueError("Groq is not configured. Set GROQ_API_KEY and GROQ_MODEL in .env.")
         return ChatGroq(api_key=settings.groq_api_key, model=target, temperature=temperature, streaming=streaming)

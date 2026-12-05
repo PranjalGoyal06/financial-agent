@@ -47,6 +47,7 @@ import pytest
 from app.config import settings
 from app.db import AsyncSessionLocal, init_db
 from app.main import app
+from app.market_data.service import set_market_data
 from app.models import MarketSnapshotModel, UserModel
 from fastapi.testclient import TestClient
 from sqlalchemy import delete
@@ -63,6 +64,14 @@ async def _clean_database(user_id: str) -> None:
         async with session.begin():
             await session.execute(delete(UserModel).where(UserModel.id == user_id))
             await session.execute(delete(MarketSnapshotModel))
+
+@pytest.fixture(autouse=True)
+def _fresh_market_data() -> Generator[None, None, None]:
+    """Each test gets an empty in-process market data cache."""
+    set_market_data(None)
+    yield
+    set_market_data(None)
+
 
 @pytest.fixture()
 def client(monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient, None, None]:

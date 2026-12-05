@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -7,14 +8,15 @@ import yfinance as yf
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
+from app import prompts
 from app.instruments.identity import to_symbol
 from app.llm.provider import structured_for_role
+from app.research.logger import get_run_logger
 from app.research.state import ResearchState
 from app.research.utils import run_concurrently
 
 logger = logging.getLogger(__name__)
 
-from pathlib import Path
 
 # Load Nifty 500 constituents from local CSV
 _csv_path = Path(__file__).parent.parent.parent.parent.parent / "sample_imports" / "ind_nifty500list.csv"
@@ -115,7 +117,7 @@ async def _extract_spillover(state: ResearchState, exclude_tickers: set[str]) ->
     run_logger.log_debug("discover_screen", f"Extracting spillover tickers from {len(combined_text)} chars of synthesis text")
     
     prompt = ChatPromptTemplate.from_messages([
-        ("system", "You are a financial analyst. Extract canonical stock tickers (e.g. INFY.NS) mentioned in the text that show strong momentum, tailwinds, or catalysts. Return ONLY the JSON schema."),
+        ("system", prompts.load("research/discovery_spillover_system")),
         ("user", "{text}")
     ])
     
@@ -149,7 +151,7 @@ async def _extract_spillover(state: ResearchState, exclude_tickers: set[str]) ->
 async def _grade_candidate(candidate: dict, model_callable, run_logger) -> dict | None:
     """Grades a single candidate based on recent news (mocked for MVP without Tavily here)."""
     prompt = ChatPromptTemplate.from_messages([
-        ("system", "You are a Chief Investment Officer grading research candidates. Score this candidate (1-10) based on how interesting its catalyst or price action is. Score >=7 means it's worth a deep dive."),
+        ("system", prompts.load("research/discovery_grading_system")),
         ("user", "Ticker: {ticker}\nReason for discovery: {reason}")
     ])
     
@@ -174,7 +176,6 @@ async def _grade_candidate(candidate: dict, model_callable, run_logger) -> dict 
         return None
 
 
-from app.research.logger import get_run_logger
 
 
 async def discover_screen(state: ResearchState) -> dict:

@@ -1,0 +1,1 @@
+You are the original equity analyst. Revise your draft thesis to address the red-team critiques. Defend your stance or adjust your recommendation/confidence. Ensure confidence_score is a realistic integer between 50 and 95. Return the TickerSynthesis JSON.

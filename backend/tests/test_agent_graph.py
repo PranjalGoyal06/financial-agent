@@ -4,9 +4,9 @@ import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from app.graph import get_agent
-from app.main import _build_portfolio_context, _tool_output_summary
-from langgraph.checkpoint.memory import InMemorySaver
+from app.chat.agent import build_agent
+from app.chat.service import build_portfolio_context as _build_portfolio_context
+from app.chat.service import tool_output_summary as _tool_output_summary
 
 # ── _tool_output_summary ───────────────────────────────────────────────────────
 
@@ -103,7 +103,7 @@ async def test_build_portfolio_context_formats_holdings() -> None:
     ]
 
     with patch(
-        "app.main.get_portfolio",
+        "app.chat.service.get_portfolio",
         new_callable=AsyncMock,
         return_value={"holdings": holdings},
     ):
@@ -119,7 +119,7 @@ async def test_build_portfolio_context_empty_returns_fallback() -> None:
     mock_session = MagicMock()
 
     with patch(
-        "app.main.get_portfolio",
+        "app.chat.service.get_portfolio",
         new_callable=AsyncMock,
         return_value={"holdings": []},
     ):
@@ -133,7 +133,7 @@ async def test_build_portfolio_context_on_db_error_returns_fallback() -> None:
     mock_session = MagicMock()
 
     with patch(
-        "app.main.get_portfolio",
+        "app.chat.service.get_portfolio",
         new_callable=AsyncMock,
         side_effect=Exception("DB is down"),
     ):
@@ -146,12 +146,12 @@ async def test_build_portfolio_context_on_db_error_returns_fallback() -> None:
 
 
 def test_agent_graph_compiles_and_validates_structure() -> None:
-    """Verify that get_agent successfully compiles the state graph and binds tools."""
-    with patch("app.graph.get_chat_model") as mock_get_llm:
+    """Verify that build_agent successfully compiles the state graph and binds tools."""
+    with patch("app.chat.agent.get_chat_model") as mock_get_llm:
         mock_llm = MagicMock()
         mock_get_llm.return_value = mock_llm
 
-        agent = get_agent("No portfolio data available", checkpointer=InMemorySaver(), provider="groq", model="llama3")
+        agent = build_agent("No portfolio data available", provider="groq", model="llama3")
 
         assert hasattr(agent, "stream")
         assert hasattr(agent, "astream_events")

@@ -1,18 +1,21 @@
 import asyncio
 import json
+import logging
 import re
 from typing import Any
 
+from app import prompts
 from app.db import get_session
 from app.llm.provider import structured_for_role
-from app.market_data.provider import YFinanceProvider
+from app.market_data.service import market_data
 from app.models import AuditEventModel
-from app.portfolio.lib import get_ticker_recommendation
+from app.portfolio.service import get_ticker_recommendation
 from app.recommend.schemas import RecommendationCard, RecommendEnvelope, RecommendIntent
 from app.recommend.state import RecommendState
 from langchain_core.runnables import RunnableConfig
 
-_provider = YFinanceProvider()
+logger = logging.getLogger(__name__)
+
 
 
 def _requested_model(state: RecommendState, config: RunnableConfig) -> tuple[str | None, str | None]:
@@ -62,27 +65,27 @@ async def fetch_data_node(state: RecommendState, config: RunnableConfig) -> dict
     # Fetch data concurrently
     async def get_market_data():
         try:
-            quote = await asyncio.to_thread(_provider.get_quote, ticker)
-            fundamentals = await asyncio.to_thread(_provider.get_fundamentals, ticker)
+            quote = await market_data().get_quote(ticker)
+            fundamentals = await market_data().get_fundamentals(ticker)
             return {
                 "quote": quote.model_dump() if quote else None,
                 "fundamentals": fundamentals.model_dump() if fundamentals else None
             }
         except Exception as e:
-            print(f"Error fetching market data for {ticker}: {e}")
+            logger.warning("Market data fetch failed for %s: %s", ticker, e)
             return None
             
     async def get_prior():
         async for session in get_session():
             return await get_ticker_recommendation(session, ticker)
             
-    market_data, prior_research = await asyncio.gather(get_market_data(), get_prior())
+    market, prior_research = await asyncio.gather(get_market_data(), get_prior())
     
-    if not market_data or not market_data.get("quote"):
+    if not market or not market.get("quote"):
         return {"error": f"Failed to fetch market data for {ticker}. Is it a valid symbol?"}
         
     return {
-        "market_data": market_data,
+        "market_data": market,
         "prior_research": prior_research,
     }
 
@@ -115,19 +118,7 @@ async def generate_card_node(state: RecommendState, config: RunnableConfig) -> d
         context_parts.append(f"Stance: {prior_research.get('recommendation')} (Confidence: {prior_research.get('confidence_score')})")
         context_parts.append(f"Run ID: {prior_research.get('run_id')}")
 
-    prompt = f"""You are PAISA, an elite quantitative portfolio manager.
-Analyze the following data for {ticker} and provide an instant recommendation.
-
-DATA CONTEXT:
-{chr(10).join(context_parts)}
-
-INSTRUCTIONS:
-1. Provide a recommendation: 'Buy', 'Hold', 'Sell', or 'Avoid'.
-2. Provide a 2-3 sentence punchy rationale for this stance. If prior deep research exists, lean heavily on it but contextualize it with today's price action.
-3. Assign a confidence score from 0.0 to 1.0.
-4. Set 'based_on_prior_research' to true ONLY IF prior deep research was provided in the context.
-5. Set 'run_id' to the Run ID from prior research if it exists, otherwise omit.
-"""
+    prompt = prompts.render("commands/recommend", ticker=ticker, context="\n".join(context_parts))
     
     try:
         card: RecommendationCard = await model.ainvoke(prompt)

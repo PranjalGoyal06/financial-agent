@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import math
+
+from app.market_data.schemas import HistoricalBar
+
 """Technical analysis library — Layer 2 (computation).
 
 All functions are pure Python (no TA-Lib, no pandas), synchronous, and
@@ -10,9 +14,7 @@ None values pad the head of the series for the warm-up period (e.g. the
 first ``window - 1`` values of SMA are None).
 """
 
-import math
 
-from app.market_data.schemas import HistoricalBar
 
 
 def _closes(bars: list[HistoricalBar]) -> list[float]:

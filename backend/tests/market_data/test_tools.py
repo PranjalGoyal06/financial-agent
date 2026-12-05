@@ -5,7 +5,7 @@ from datetime import date, datetime, timezone
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from app.market_data.provider import TickerNotFoundError
+from app.market_data.provider import TickerNotFoundError, YFinanceProvider
 from app.market_data.schemas import (
     Asset,
     AssetResolution,
@@ -13,6 +13,7 @@ from app.market_data.schemas import (
     HistoricalDataResponse,
     MarketQuote,
 )
+from app.market_data.service import MarketDataService, set_market_data
 from app.market_data.tools import (
     get_historical_data_tool,
     get_quote_tool,
@@ -20,6 +21,14 @@ from app.market_data.tools import (
 )
 
 # ── Stub factories ─────────────────────────────────────────────────────────────
+
+
+@pytest.fixture(autouse=True)
+def _no_db_cache():
+    """Tool tests exercise the provider path, not the shared Postgres cache."""
+    set_market_data(MarketDataService(use_db_cache=False, min_interval_s=0))
+    yield
+    set_market_data(None)
 
 
 def _stub_quote(ticker: str = "INFY.NS") -> MarketQuote:
@@ -114,9 +123,7 @@ async def test_resolve_asset_tool_unresolved_returns_json() -> None:
 @pytest.mark.asyncio
 async def test_get_quote_tool_returns_json() -> None:
     """Verify that get_quote_tool returns quote details as a JSON string with uppercased ticker."""
-    from app.market_data.tools import _provider
-
-    with patch.object(_provider, "get_quote", return_value=_stub_quote()):
+    with patch.object(YFinanceProvider, "get_quote", return_value=_stub_quote()):
         result = await get_quote_tool.ainvoke({"ticker": "infy.ns"})  # lowercase input
 
     parsed = json.loads(result)
@@ -128,10 +135,8 @@ async def test_get_quote_tool_returns_json() -> None:
 @pytest.mark.asyncio
 async def test_get_quote_tool_not_found_returns_error_json() -> None:
     """Verify that get_quote_tool propagates not found error inside a ToolException."""
-    from app.market_data.tools import _provider
-
     with patch.object(
-        _provider, "get_quote", side_effect=TickerNotFoundError("FAKE.NS")
+        YFinanceProvider, "get_quote", side_effect=TickerNotFoundError("FAKE.NS")
     ):
         result = await get_quote_tool.ainvoke({"ticker": "FAKE.NS"})
 
@@ -145,9 +150,7 @@ async def test_get_quote_tool_not_found_returns_error_json() -> None:
 @pytest.mark.asyncio
 async def test_get_historical_data_tool_returns_summary_json() -> None:
     """Verify that get_historical_data_tool returns a concise JSON summary of historical price trends."""
-    from app.market_data.tools import _provider
-
-    with patch.object(_provider, "get_historical", return_value=_stub_hist()):
+    with patch.object(YFinanceProvider, "get_historical", return_value=_stub_hist()):
         result = await get_historical_data_tool.ainvoke(
             {"ticker": "INFY.NS", "period": "6mo", "interval": "1d"}
         )
@@ -162,10 +165,8 @@ async def test_get_historical_data_tool_returns_summary_json() -> None:
 @pytest.mark.asyncio
 async def test_get_historical_data_tool_not_found_returns_error_json() -> None:
     """Verify that get_historical_data_tool propagates not found error inside a ToolException."""
-    from app.market_data.tools import _provider
-
     with patch.object(
-        _provider, "get_historical", side_effect=TickerNotFoundError("FAKE.NS")
+        YFinanceProvider, "get_historical", side_effect=TickerNotFoundError("FAKE.NS")
     ):
         result = await get_historical_data_tool.ainvoke(
             {"ticker": "FAKE.NS", "period": "6mo", "interval": "1d"}
@@ -178,9 +179,7 @@ async def test_get_historical_data_tool_not_found_returns_error_json() -> None:
 @pytest.mark.asyncio
 async def test_get_historical_data_tool_defaults() -> None:
     """Verify that omitting period and interval applies correct default values (6mo, 1d)."""
-    from app.market_data.tools import _provider
-
-    with patch.object(_provider, "get_historical", return_value=_stub_hist()) as mock:
+    with patch.object(YFinanceProvider, "get_historical", return_value=_stub_hist()) as mock:
         await get_historical_data_tool.ainvoke({"ticker": "INFY.NS"})
 
     mock.assert_called_once_with("INFY.NS", "6mo", "1d")
