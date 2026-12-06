@@ -68,15 +68,25 @@ def log_compliance_event(
 
 # ── 2. Citation Validation ───────────────────────────────────────────────────
 
+# One bracket group, [..] or 【..】 (some models such as gpt-oss emit the
+# latter), holding one or more comma-separated ids: [a], [a, b], 【a,b】.
+_CITATION_GROUP = re.compile(r"[\[【]([A-Za-z0-9_\-]+(?:\s*,\s*[A-Za-z0-9_\-]+)*)[\]】]")
+
+
+def extract_citations(text: str) -> list[str]:
+    """Every cited id in ``text``, in order; grouped citations count once per id."""
+    ids: list[str] = []
+    for group in _CITATION_GROUP.findall(text or ""):
+        ids.extend(part.strip() for part in group.split(","))
+    return ids
+
+
 def validate_citations(
     text: str,
     pack: EvidencePack,
 ) -> CitationValidationResult:
     """Extract citations (e.g., [news_001], [mkt_002]) from text and validate against pack."""
-    # Some models (e.g. gpt-oss) emit 【id】 instead of [id]; both must be checked.
-    pattern = r"[\[【]([a-zA-Z0-9_-]+)[\]】]"
-    found = re.findall(pattern, text)
-    unique_citations = list(dict.fromkeys(found))
+    unique_citations = list(dict.fromkeys(extract_citations(text)))
     
     valid_ids = pack.item_ids
     valid_citations = []

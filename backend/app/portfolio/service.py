@@ -11,7 +11,7 @@ from app.instruments.resolver import ensure_instrument
 from app.market_data.service import market_data
 from app.models import HoldingModel, PortfolioImportModel
 from app.portfolio import repository as repo
-from app.portfolio.fifo import match_fifo
+from app.portfolio.fifo import Splits, match_fifo
 from app.portfolio_parser import CsvFieldError, parse_portfolio_csv
 
 
@@ -38,6 +38,11 @@ async def replace_portfolio_from_csv(
     if result.errors:
         raise PortfolioValidationError(result.errors)
 
+    # Fetched before the transaction so slow lookups don't hold it open.
+    splits, split_warnings = await _split_history(
+        list(dict.fromkeys(t.canonical_ticker for t in result.holdings))
+    )
+
     async with session.begin():
         portfolio = await repo.ensure_default_portfolio(session, user_id)
         portfolio_import = PortfolioImportModel(
@@ -52,7 +57,7 @@ async def replace_portfolio_from_csv(
 
         await repo.delete_holdings(session, portfolio.id)
         
-        fifo = match_fifo(result.holdings)
+        fifo = match_fifo(result.holdings, splits)
         first_trade = {}
         for trade in result.holdings:
             first_trade.setdefault(trade.canonical_ticker, trade)
@@ -89,8 +94,31 @@ async def replace_portfolio_from_csv(
         "import_id": portfolio_import.id,
         "imported_count": len(result.holdings),
         "holdings": [_holding_response(holding) for holding in holding_models],
-        "warnings": fifo.warnings,
+        "warnings": split_warnings + fifo.warnings,
     }
+
+
+async def _split_history(tickers: list[str]) -> tuple[Splits, list[str]]:
+    """Split and bonus history per ticker, so lots bought before one are adjusted.
+
+    A lookup that fails leaves that ticker unadjusted and says so, rather than
+    failing the import.
+    """
+    md = market_data()
+    results = await asyncio.gather(*(md.get_splits(t) for t in tickers), return_exceptions=True)
+    splits: Splits = {}
+    warnings: list[str] = []
+    for ticker, res in zip(tickers, results):
+        if isinstance(res, BaseException):
+            if not isinstance(res, Exception):
+                raise res
+            warnings.append(
+                f"{ticker}: could not check for splits or bonus issues ({type(res).__name__}); "
+                "quantities assume there were none."
+            )
+        elif res.splits:
+            splits[ticker] = [(e.date, Decimal(str(e.ratio))) for e in res.splits]
+    return splits, warnings
 
 
 async def get_portfolio(session: AsyncSession, *, user_id: str) -> dict[str, Any]:

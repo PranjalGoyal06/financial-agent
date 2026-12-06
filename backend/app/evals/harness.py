@@ -19,7 +19,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import re
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from typing import Any
@@ -27,23 +26,15 @@ from typing import Any
 from pydantic import ValidationError
 from sqlalchemy import select
 
+from app.evidence.lib import extract_citations
 from app.evidence.schemas import EvidencePack
 
-# One bracket group, either [..] or 【..】, holding one or more comma-separated ids.
-_GROUP = re.compile(r"[\[【]([A-Za-z0-9_\-]+(?:\s*,\s*[A-Za-z0-9_\-]+)*)[\]】]")
 _VERDICTS = {"buy", "add", "hold", "reduce", "sell", "strong_sell", "watch", "no_action", "insufficient_data"}
 _DIRECTION = {
     "buy": "positive", "add": "positive",
     "hold": "neutral", "watch": "neutral", "no_action": "neutral",
     "reduce": "negative", "sell": "negative", "strong_sell": "negative",
 }
-
-
-def extract_citations(text: str) -> list[str]:
-    ids: list[str] = []
-    for group in _GROUP.findall(text or ""):
-        ids.extend(part.strip() for part in group.split(","))
-    return ids
 
 
 @dataclass

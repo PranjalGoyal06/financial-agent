@@ -39,6 +39,22 @@ class HistoricalBar(BaseModel):
     volume: int
 
 
+class SplitEvent(BaseModel):
+    """A split or bonus issue: shares held before ``date`` multiply by ``ratio``."""
+
+    date: date
+    ratio: float
+
+
+class SplitHistory(BaseModel):
+    """Every split and bonus issue the provider knows for a ticker, oldest first."""
+
+    ticker: str
+    splits: list[SplitEvent]
+    provider: str
+    fetched_at: datetime
+
+
 class HistoricalDataResponse(BaseModel):
     """OHLCV series for a ticker.
 

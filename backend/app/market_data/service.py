@@ -31,6 +31,8 @@ from app.market_data.schemas import (
     FundamentalsSnapshot,
     HistoricalDataResponse,
     MarketQuote,
+    SplitEvent,
+    SplitHistory,
 )
 
 logger = logging.getLogger(__name__)
@@ -41,6 +43,7 @@ QUOTE_TTL = timedelta(seconds=YFinanceProvider.QUOTE_TTL_SECONDS)
 CLOSED_BARS_TTL = timedelta(hours=24)
 FUNDAMENTALS_TTL = timedelta(hours=24)
 PROFILE_TTL = timedelta(days=7)
+SPLITS_TTL = timedelta(hours=24)
 
 
 class CompanyProfile(BaseModel):
@@ -149,6 +152,27 @@ class MarketDataService:
             return _profile_from_info(symbol, yf.Ticker(symbol).info or {})
 
         return await self._cached("profile", symbol, {}, CompanyProfile, fetch, ttl=lambda _p: PROFILE_TTL)
+
+    async def get_splits(self, ticker: str) -> SplitHistory:
+        symbol = to_symbol(ticker)
+
+        def fetch() -> SplitHistory:
+            import yfinance as yf
+
+            series = yf.Ticker(symbol).splits
+            events = [
+                SplitEvent(date=ts.date(), ratio=float(ratio))
+                for ts, ratio in series.items()
+                if ratio and float(ratio) > 0
+            ]
+            return SplitHistory(
+                ticker=symbol,
+                splits=sorted(events, key=lambda e: e.date),
+                provider="yfinance",
+                fetched_at=datetime.now(timezone.utc),
+            )
+
+        return await self._cached("splits", symbol, {}, SplitHistory, fetch, ttl=lambda _s: SPLITS_TTL)
 
     def clear_memory(self) -> None:
         self._memory.clear()

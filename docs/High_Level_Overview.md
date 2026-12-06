@@ -261,7 +261,7 @@ tickers and sectors) is managed dynamically by checking the `async_execution` st
 | **sector_synthesis**     | `synthesis.py`      | Parallel LLM calls per sector → `SectorSynthesis`. Citation validation. |
 | **ticker_synthesis**     | `synthesis.py`      | 5-step pipeline: Draft (bear-first) → Critique (red-team) → Revise → Frontier Judgment (CIO override with Ollama Cloud fallback) → Return `TickerSynthesis`. |
 | **reconcile_with_prior** | `reconciliation.py` | Queries Chroma for most recent prior ticker artifact. LLM generates a short drift report (e.g., flipped recommendations) stored in state. |
-| **portfolio_synthesis**  | `synthesis.py`      | CIO-persona LLM → `PortfolioSynthesis`. Computes rolling correlation across tickers on the fly. Ingests drift reports. |
+| **portfolio_synthesis**  | `synthesis.py`      | CIO-persona LLM → `PortfolioSynthesis`. Computes rolling correlation across tickers on the fly. Ingests drift reports. Citations are validated against, and stored with, the run's merged macro, sector, ticker and portfolio evidence. |
 | **persist**              | `persist.py`        | Writes all artifacts to PostgreSQL and indexes markdown in ChromaDB. |
 | **logger**               | `logger.py`         | System-level logging: Tier-1 orchestration events securely committed to PostgreSQL via a global worker queue. Tier-2 granular payload logging (JSONL) buffered and written to local disk. |
 
@@ -328,8 +328,11 @@ Key files:
 ### 6.4 Portfolio Service ([portfolio_service.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/portfolio_service.py))
 
 Handles CSV ingestion with **FIFO lot-matching**: buy trades enqueue lots, sell
-trades dequeue from front, accumulating `realized_pnl`. Remaining positions
-produce weighted `avg_cost`. Operates atomically within a single DB transaction.
+trades dequeue from front, accumulating `realized_pnl`. Split and bonus history
+(`market_data().get_splits()`, yfinance `Ticker.splits`) is fetched per ticker
+before matching, so lots bought before a split are scaled with cost basis kept;
+a failed lookup becomes an import warning. Remaining positions produce weighted
+`avg_cost`. Operates atomically within a single DB transaction.
 
 ### 6.5 Portfolio Parser ([portfolio_parser.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/portfolio_parser.py))
 
@@ -351,7 +354,7 @@ Pure-Python quantitative finance (no pandas dependency):
 ### 6.8 Evidence ([evidence/](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/evidence/))
 
 - [schemas.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/evidence/schemas.py) — `EvidenceItem` (id, type, source, url, title, freshness, summary), `EvidencePack` (target, items, `item_ids` property).
-- [lib.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/evidence/lib.py) — `validate_citations(text, pack)` extracts `[id]` tags via regex and checks against pack IDs. `compute_evidence_sufficiency_score()` scores completeness (0–100). `apply_price_shock()` and `compute_scenario_ev()` for scenario analysis. Compliance audit logging to `paisa.compliance.audit`.
+- [lib.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/evidence/lib.py) — `validate_citations(text, pack)` extracts single and grouped tags (`[id]`, `[a, b]`, `【id】`) with `extract_citations()` and checks them against pack IDs. `compute_evidence_sufficiency_score()` scores completeness (0–100). `apply_price_shock()` and `compute_scenario_ev()` for scenario analysis. Compliance audit logging to `paisa.compliance.audit`.
 
 ### 6.9 Briefing ([briefing/](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/briefing/))
 
@@ -474,7 +477,8 @@ User types message
 User uploads CSV
   → POST /api/portfolio/upload
   → portfolio_parser.py: header detection → broker-specific parsing → ticker normalization
-  → portfolio_service.py: FIFO lot-matching (buy lots queued, sell lots dequeued)
+  → split/bonus history fetched per ticker (market data service, cached 24h)
+  → portfolio_service.py: FIFO lot-matching (buy lots queued, sell lots dequeued, splits applied)
   → Realized P&L calculated, net positions with weighted avg_cost determined
   → Atomic DB transaction: delete old holdings, insert new import + holdings
   → Response: saved holdings summary
