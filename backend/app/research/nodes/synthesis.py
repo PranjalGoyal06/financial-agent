@@ -389,6 +389,9 @@ async def portfolio_synthesis_node(state: ResearchState) -> dict:
         items=items,
         created_at=fetched_at,
     )
+    # The synthesis quotes ticker rationales, which carry the ticker packs' ids,
+    # so citations are checked and stored against everything this run gathered.
+    cited_pack = _merged_pack(pack, state)
 
     messages = get_portfolio_messages(
         macro_outlook=macro_outlook,
@@ -406,14 +409,14 @@ async def portfolio_synthesis_node(state: ResearchState) -> dict:
             raise ValueError("LLM returned empty structured response for portfolio synthesis.")
         run_logger.log_debug("portfolio_synthesis", "LLM response generated", {"res": res.model_dump()})
         res, invalid = await enforce_citations(
-            res, pack, lambda r: r.analysis_markdown + " " + " ".join(r.allocation_adjustments), role="research_cio"
+            res, cited_pack, lambda r: r.analysis_markdown + " " + " ".join(r.allocation_adjustments), role="research_cio"
         )
         if invalid:
             raise ValueError(f"portfolio synthesis cites unknown evidence {invalid}")
         run_logger.log_event("portfolio_synthesis", "node_complete", "Portfolio Synthesis complete.")
         return {
             "portfolio_synthesis": res,
-            "portfolio_evidence": pack  # Pass to state for persist_node
+            "portfolio_evidence": cited_pack,
         }
     except Exception as exc:
         clean_msg = str(exc).split("\n")[0]
@@ -431,9 +434,21 @@ async def portfolio_synthesis_node(state: ResearchState) -> dict:
         )
         return {
             "portfolio_synthesis": fallback_res,
-            "portfolio_evidence": pack,
+            "portfolio_evidence": cited_pack,
             "errors": [f"Portfolio synthesis fell back to a summary: {clean_msg}"],
         }
+
+
+def _merged_pack(own: EvidencePack, state: ResearchState) -> EvidencePack:
+    """``own`` plus every macro, sector and ticker item of the run, one per id."""
+    packs = [own, state.get("macro_evidence")]
+    packs += (state.get("sector_evidence") or {}).values()
+    packs += (state.get("ticker_evidence") or {}).values()
+    items: dict[str, EvidenceItem] = {}
+    for pack in packs:
+        for item in pack.items if pack else []:
+            items.setdefault(item.id, item)
+    return own.model_copy(update={"items": list(items.values())})
 
 
 async def _fetch_correlation_bars(tickers: list[str]) -> dict[str, list[HistoricalBar]]:
