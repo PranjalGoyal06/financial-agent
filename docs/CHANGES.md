@@ -1,3 +1,8 @@
+### [2026-12-07] — Added the v2 roadmap
+- New `docs/ROADMAP.md`: audit of the current app against the revamp ideas, prioritized backlog (P0–P3), milestone schedule, and how parallel work is organized.
+- Why: turns the revamp brain dump into an ordered plan before any implementation starts.
+- Docs only, no code changes.
+
 ### [2026-08-23] — Inspected 7 AM Scheduled Research Run Execution Status
 - Investigated non-execution of scheduled research run for 7:00 AM IST.
 - Identified root cause: FastAPI backend (APScheduler runner), frontend dev server, and Docker containers (`scale-finance-postgres`, `scale-finance-chroma`) were offline/stopped.
