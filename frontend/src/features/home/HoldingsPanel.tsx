@@ -1,5 +1,5 @@
 import { ActionIcon, Card, Group, Stack, Text, Title, Tooltip } from "@mantine/core";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, X } from "lucide-react";
 
 import { usePortfolio, useQuotes } from "../../api/queries";
 import { QueryState } from "../../components/QueryState";
@@ -7,8 +7,8 @@ import { Sparkline } from "../../components/Sparkline";
 import { Change } from "../../components/Stance";
 import { formatInr, formatNumber, formatSignedInr } from "../../lib/format";
 
-/** Compact holdings list with live prices, for the home page. */
-export function HoldingsPanel() {
+/** Compact holdings list with live prices, shown in the collapsible right sidebar. */
+export function HoldingsPanel({ onClose }: { onClose?: () => void }) {
   const portfolio = usePortfolio();
   const holdings = portfolio.data?.holdings ?? [];
   const quotes = useQuotes(holdings.length > 0);
@@ -16,17 +16,26 @@ export function HoldingsPanel() {
   return (
     <Stack gap="sm">
       <Group justify="space-between">
-        <Title order={4}>Holdings</Title>
-        <Tooltip label="Refresh prices">
-          <ActionIcon
-            variant="subtle"
-            aria-label="Refresh prices"
-            onClick={() => quotes.refetch()}
-            loading={quotes.isFetching}
-          >
-            <RefreshCw size={16} />
-          </ActionIcon>
-        </Tooltip>
+        <Group gap={4}>
+          <Title order={4}>Holdings</Title>
+          <Tooltip label="Refresh prices">
+            <ActionIcon
+              variant="subtle"
+              aria-label="Refresh prices"
+              onClick={() => quotes.refetch()}
+              loading={quotes.isFetching}
+            >
+              <RefreshCw size={16} />
+            </ActionIcon>
+          </Tooltip>
+        </Group>
+        {onClose && (
+          <Tooltip label="Hide holdings">
+            <ActionIcon variant="subtle" color="gray" aria-label="Hide holdings" onClick={onClose}>
+              <X size={18} />
+            </ActionIcon>
+          </Tooltip>
+        )}
       </Group>
       <QueryState isLoading={portfolio.isLoading} error={portfolio.error} onRetry={() => portfolio.refetch()}>
         {holdings.length === 0 && (

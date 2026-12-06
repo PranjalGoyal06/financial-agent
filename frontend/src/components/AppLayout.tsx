@@ -2,6 +2,8 @@ import {
   ActionIcon,
   AppShell,
   Burger,
+  Button,
+  ScrollArea,
   Group,
   NavLink,
   Stack,
@@ -13,10 +15,18 @@ import {
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { Archive, Briefcase, FlaskConical, Home, MessageSquare, Moon, Settings, Sun } from "lucide-react";
+import { useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+
+import { usePortfolio } from "../api/queries";
+import { HoldingsPanel } from "../features/home/HoldingsPanel";
 
 import { HealthIndicator } from "./HealthIndicator";
 import { StockSearch } from "./StockSearch";
+
+/** Pages where the holdings sidebar opens on arrival, and pages where it gets out of the way. */
+const OPENS_HOLDINGS = new Set(["/home"]);
+const CLOSES_HOLDINGS = new Set(["/portfolio", "/library"]);
 
 const NAV = [
   { to: "/home", label: "Home", icon: Home },
@@ -33,11 +43,20 @@ export function AppLayout() {
   const navigate = useNavigate();
   const { setColorScheme } = useMantineColorScheme();
   const scheme = useComputedColorScheme("dark");
+  const [holdingsOpen, setHoldingsOpen] = useState(() => pathname === "/" || OPENS_HOLDINGS.has(pathname));
+  const holdingsCount = usePortfolio().data?.total_holdings;
+
+  function go(to: string) {
+    close();
+    if (OPENS_HOLDINGS.has(to)) setHoldingsOpen(true);
+    if (CLOSES_HOLDINGS.has(to)) setHoldingsOpen(false);
+  }
 
   return (
     <AppShell
       header={{ height: 56 }}
       navbar={{ width: 220, breakpoint: "sm", collapsed: { mobile: !opened } }}
+      aside={{ width: 340, breakpoint: "md", collapsed: { desktop: !holdingsOpen, mobile: !holdingsOpen } }}
       padding={0}
     >
       <AppShell.Header>
@@ -72,6 +91,15 @@ export function AppLayout() {
           />
           <Group gap="md" wrap="nowrap">
             <HealthIndicator />
+            <Button
+              variant={holdingsOpen ? "light" : "default"}
+              size="xs"
+              leftSection={<Briefcase size={14} />}
+              onClick={() => setHoldingsOpen((o) => !o)}
+              aria-pressed={holdingsOpen}
+            >
+              Holdings{holdingsCount !== undefined ? ` (${holdingsCount})` : ""}
+            </Button>
             <Tooltip label={scheme === "dark" ? "Light mode" : "Dark mode"}>
               <ActionIcon
                 variant="default"
@@ -95,7 +123,7 @@ export function AppLayout() {
               label={label}
               leftSection={<Icon size={18} />}
               active={pathname === to || pathname.startsWith(`${to}/`)}
-              onClick={close}
+              onClick={() => go(to)}
               style={{ borderRadius: "var(--mantine-radius-md)" }}
             />
           ))}
@@ -104,6 +132,12 @@ export function AppLayout() {
           Portfolio Analysis & Investment Strategist Agent
         </Text>
       </AppShell.Navbar>
+
+      <AppShell.Aside p="md">
+        <AppShell.Section grow component={ScrollArea}>
+          <HoldingsPanel onClose={() => setHoldingsOpen(false)} />
+        </AppShell.Section>
+      </AppShell.Aside>
 
       <AppShell.Main h="100dvh" style={{ display: "flex", flexDirection: "column" }}>
         <Outlet />
