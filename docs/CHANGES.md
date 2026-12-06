@@ -1,3 +1,8 @@
+### [2026-12-06] — Fixed citation enforcement gaps and stock-split handling on import
+- `evidence/lib.py`: `validate_citations` now reads grouped citations (`[a, b]`) through a shared `extract_citations()`, which the eval harness also uses; grouped ids no longer skip enforcement.
+- `research/nodes/synthesis.py`: the portfolio synthesis validates and stores its citations against the run's merged evidence, since it quotes ticker rationales whose ids live in the ticker packs.
+- `market_data/service.py` gains `get_splits()`; `portfolio/service.py` feeds that history to `match_fifo` on tradebook import, so holdings and realized P&L stay correct across splits and bonus issues.
+
 ### [2026-08-23] — Inspected 7 AM Scheduled Research Run Execution Status
 - Investigated non-execution of scheduled research run for 7:00 AM IST.
 - Identified root cause: FastAPI backend (APScheduler runner), frontend dev server, and Docker containers (`scale-finance-postgres`, `scale-finance-chroma`) were offline/stopped.
