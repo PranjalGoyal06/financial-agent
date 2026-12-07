@@ -9,6 +9,9 @@ export type ChatSession = components["schemas"]["ChatSessionResponse"];
 export type ChatMessage = components["schemas"]["ChatMessageResponse"];
 export type Health = components["schemas"]["ChatHealthResponse"];
 export type Briefing = components["schemas"]["BriefingResponse"];
+export type TrackRecordSummary = components["schemas"]["TrackRecordSummary"];
+export type TickerTrackRecord = components["schemas"]["TickerTrackRecord"];
+export type VerdictHorizonStats = components["schemas"]["VerdictHorizonStats"];
 
 export type Recommendation = "buy" | "add" | "hold" | "reduce" | "watch" | "no_action" | "insufficient_data";
 

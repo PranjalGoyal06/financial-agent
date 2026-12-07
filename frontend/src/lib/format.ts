@@ -30,6 +30,11 @@ export function confidencePercent(score: number | null | undefined): number | nu
   return Math.round(score <= 1 ? score * 100 : score);
 }
 
+/** A 0–1 hit rate as a whole percent (0.6667 → "67%"). */
+export function formatHitRate(rate: number | null | undefined): string {
+  return rate === null || rate === undefined ? "–" : `${Math.round(rate * 100)}%`;
+}
+
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return "–";
   const d = new Date(iso);

@@ -518,6 +518,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/research/track-record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Track Record
+         * @description How past research verdicts did against the Nifty 50 at 1, 3 and 6 months.
+         */
+        get: operations["get_track_record_api_v1_research_track_record_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/research/track-record/{ticker}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Ticker Track Record
+         * @description Every logged verdict on one ticker, each scored at the horizons that have elapsed.
+         */
+        get: operations["get_ticker_track_record_api_v1_research_track_record__ticker__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/research/artifact/{run_id}/{artifact_type}": {
         parameters: {
             query?: never;
@@ -802,6 +842,21 @@ export interface components {
             /** Top News */
             top_news: components["schemas"]["NewsItem"][];
         };
+        /** CalibrationRow */
+        CalibrationRow: {
+            /** Low */
+            low: number;
+            /** High */
+            high: number;
+            /** Months */
+            months: number;
+            /** Scored */
+            scored: number;
+            /** Hits */
+            hits: number;
+            /** Hit Rate */
+            hit_rate: number | null;
+        };
         /** ChatHealthResponse */
         ChatHealthResponse: {
             /** Status */
@@ -967,6 +1022,37 @@ export interface components {
              */
             fetched_at: string;
         };
+        /** HorizonOutcome */
+        HorizonOutcome: {
+            /** Months */
+            months: number;
+            /**
+             * Start Date
+             * Format: date
+             * @description Trading day whose close is the entry price
+             */
+            start_date: string;
+            /**
+             * End Date
+             * Format: date
+             * @description Trading day whose close is the exit price
+             */
+            end_date: string;
+            /** Stock Return Pct */
+            stock_return_pct: number;
+            /** Benchmark Return Pct */
+            benchmark_return_pct: number;
+            /**
+             * Excess Return Pct
+             * @description Stock return minus benchmark return, in percentage points
+             */
+            excess_return_pct: number;
+            /**
+             * Correct
+             * @description Whether the call was right; null for verdicts that make no directional claim
+             */
+            correct: boolean | null;
+        };
         /**
          * MarketQuote
          * @description Live or recently-cached price snapshot for a single Indian equity ticker.
@@ -1077,6 +1163,41 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** ScoredVerdict */
+        ScoredVerdict: {
+            /** Id */
+            id: string;
+            /** Run Id */
+            run_id: string;
+            /** Ticker */
+            ticker: string;
+            /** Recommendation */
+            recommendation: string;
+            /**
+             * Stance
+             * @enum {string}
+             */
+            stance: "bullish" | "neutral" | "bearish" | "unscored";
+            /** Confidence Score */
+            confidence_score: number | null;
+            /**
+             * Recommended On
+             * Format: date
+             */
+            recommended_on: string;
+            /**
+             * Price At Recommendation
+             * @description Quote logged with the verdict (unadjusted, for reference)
+             */
+            price_at_recommendation: number | null;
+            /** Outcomes */
+            outcomes: components["schemas"]["HorizonOutcome"][];
+            /**
+             * Note
+             * @description Why some horizons could not be scored
+             */
+            note?: string | null;
+        };
         /** ServiceStatus */
         ServiceStatus: {
             /** Ok */
@@ -1106,6 +1227,61 @@ export interface components {
              */
             exchange?: string | null;
         };
+        /** TickerRecordSummary */
+        TickerRecordSummary: {
+            /** Ticker */
+            ticker: string;
+            /** Verdicts */
+            verdicts: number;
+            /** Latest Recommendation */
+            latest_recommendation: string;
+            /**
+             * Latest On
+             * Format: date
+             */
+            latest_on: string;
+        };
+        /** TickerTrackRecord */
+        TickerTrackRecord: {
+            /** Ticker */
+            ticker: string;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Benchmark */
+            benchmark: string;
+            /** Verdicts */
+            verdicts: components["schemas"]["ScoredVerdict"][];
+            /** By Verdict */
+            by_verdict: components["schemas"]["VerdictHorizonStats"][];
+        };
+        /** TrackRecordSummary */
+        TrackRecordSummary: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Benchmark */
+            benchmark: string;
+            /** Horizons */
+            horizons: number[];
+            /** Total Verdicts */
+            total_verdicts: number;
+            /** By Verdict */
+            by_verdict: components["schemas"]["VerdictHorizonStats"][];
+            /**
+             * Overall
+             * @description All directional calls together, one row per horizon
+             */
+            overall: components["schemas"]["VerdictHorizonStats"][];
+            /** Calibration */
+            calibration: components["schemas"]["CalibrationRow"][];
+            /** Tickers */
+            tickers: components["schemas"]["TickerRecordSummary"][];
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1118,6 +1294,29 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VerdictHorizonStats */
+        VerdictHorizonStats: {
+            /** Recommendation */
+            recommendation: string;
+            /** Months */
+            months: number;
+            /**
+             * Scored
+             * @description Verdicts with an outcome at this horizon
+             */
+            scored: number;
+            /** Hits */
+            hits: number;
+            /**
+             * Hit Rate
+             * @description hits / scored, 0-1; null when nothing is judged right or wrong
+             */
+            hit_rate: number | null;
+            /** Mean Return Pct */
+            mean_return_pct: number | null;
+            /** Mean Excess Pct */
+            mean_excess_pct: number | null;
         };
         /** VixMetric */
         VixMetric: {
@@ -2185,6 +2384,57 @@ export interface operations {
                             [key: string]: unknown;
                         }[];
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_track_record_api_v1_research_track_record_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackRecordSummary"];
+                };
+            };
+        };
+    };
+    get_ticker_track_record_api_v1_research_track_record__ticker__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TickerTrackRecord"];
                 };
             };
             /** @description Validation Error */
