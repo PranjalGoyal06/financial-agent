@@ -6,7 +6,6 @@ These came up during the revamp. They are deliberately not implemented. Pick the
 - **Pre-tradebook holdings.** Oversells now produce warnings. Let the user enter an opening balance (quantity and cost) for shares bought before the tradebook starts.
 - **Free cloud LLM providers.** Add OpenRouter's free models and NVIDIA NIM as OpenAI-compatible providers behind the config-driven model routing, so testing doesn't depend on a single key.
 - **Auto-title chat sessions.** Every session is still called "New Chat". Name it from the first message (one cheap LLM call, or the first few words).
-- **Response models for the dict endpoints.** Portfolio, watchlists, research and artifacts return plain dicts, so their frontend types in `src/api/types.ts` are written by hand. Pydantic response models would make the generated client cover them too.
 - **`/research` slash command in chat.** The old UI had one; the new composer offers compare, recommend and create-artifact only. Bring it back if starting runs from chat is wanted.
 - **Score the track record.** Use `recommendation_log` to compute hit rate and return-vs-Nifty per verdict at 1, 3 and 6 months, and show it on the Research page.
 - **Fix grouped citations in enforcement.** `validate_citations` only matches single ids (`[a]`), so grouped citations like `[a, b]` skip the check entirely. The eval harness counts them and finds unresolved ids in recent ticker reports.
