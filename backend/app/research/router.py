@@ -25,6 +25,18 @@ from app.models import (
     utc_now,
 )
 from app.portfolio.service import get_ticker_recommendation
+from app.research.api_schemas import (
+    CancelResult,
+    ResearchArtifact,
+    ResearchRunList,
+    ResearchScheduleList,
+    RunEvents,
+    RunStarted,
+    RunStatusResponse,
+    ScheduleCreated,
+    StatusResult,
+    TickerRecommendationList,
+)
 from app.research.budget import BudgetCallback, research_budget
 from app.research.graph import build_research_graph
 from app.research.logger import (
@@ -162,7 +174,7 @@ async def _run_research_graph(
 
 # ── REST Endpoints ────────────────────────────────────────────────────────────
 
-@router.post("/trigger", status_code=status.HTTP_202_ACCEPTED)
+@router.post("/trigger", status_code=status.HTTP_202_ACCEPTED, response_model=RunStarted)
 async def trigger_research(
     watchlist_id: str | None = Query(default=None, description="Optional ID of a specific watchlist to run against"),
     async_execution: bool = Query(default=True, description="Whether to run research steps asynchronously"),
@@ -180,7 +192,7 @@ async def trigger_research(
         "status": "running",
     }
 
-@router.post("/resume/{run_id}", status_code=status.HTTP_202_ACCEPTED)
+@router.post("/resume/{run_id}", status_code=status.HTTP_202_ACCEPTED, response_model=RunStarted)
 async def resume_research(run_id: str, session: AsyncSession = Depends(get_session)) -> dict[str, str]:
     """Resume a failed or cancelled run from its last checkpoint; finished steps are not redone."""
     run = await session.get(ResearchRunModel, run_id)
@@ -195,7 +207,7 @@ async def resume_research(run_id: str, session: AsyncSession = Depends(get_sessi
     return {"run_id": run_id, "status": "running"}
 
 
-@router.post("/cancel/{run_id}")
+@router.post("/cancel/{run_id}", response_model=CancelResult)
 async def cancel_research(run_id: str) -> dict[str, str]:
     """Cancel an active background deep research run."""
     task = _ACTIVE_TASKS.get(run_id)
@@ -204,7 +216,7 @@ async def cancel_research(run_id: str) -> dict[str, str]:
         return {"status": "cancelled", "message": f"Run {run_id} cancellation requested."}
     return {"status": "not_running", "message": f"Run {run_id} is not currently active."}
 
-@router.get("/status/{run_id}")
+@router.get("/status/{run_id}", response_model=RunStatusResponse)
 async def get_run_status(run_id: str, session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
     """Retrieve the status of a triggered deep research run, with any failed sections."""
     res = await session.execute(select(ResearchRunModel).where(ResearchRunModel.id == run_id))
@@ -224,7 +236,7 @@ async def get_run_status(run_id: str, session: AsyncSession = Depends(get_sessio
     }
 
 @router.get("/logs/{run_id}")
-async def get_run_logs(run_id: str, node: str | None = None):
+async def get_run_logs(run_id: str, node: str | None = None) -> list[dict[str, Any]]:
     """Retrieve Tier-2 granular JSONL logs for a run."""
     import asyncio
     import os
@@ -329,7 +341,7 @@ async def stream_run_events(run_id: str, session: AsyncSession = Depends(get_ses
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 
-@router.get("/events/{run_id}")
+@router.get("/events/{run_id}", response_model=RunEvents)
 async def get_run_events(
     run_id: str,
     after: str | None = Query(default=None, description="ISO timestamp cursor"),
@@ -364,7 +376,7 @@ async def get_run_events(
         ]
     }
 
-@router.get("/runs")
+@router.get("/runs", response_model=ResearchRunList)
 async def list_runs(
     user_id: str = settings.default_user_id,
     session: AsyncSession = Depends(get_session)
@@ -390,7 +402,7 @@ async def list_runs(
 class RenameRunRequest(BaseModel):
     title: str
 
-@router.patch("/runs/{run_id}")
+@router.patch("/runs/{run_id}", response_model=StatusResult)
 async def rename_run(
     run_id: str,
     payload: RenameRunRequest,
@@ -407,7 +419,7 @@ async def rename_run(
     await session.commit()
     return {"status": "renamed"}
 
-@router.delete("/runs/{run_id}")
+@router.delete("/runs/{run_id}", response_model=StatusResult)
 async def delete_run(
     run_id: str,
     session: AsyncSession = Depends(get_session)
@@ -421,7 +433,7 @@ async def delete_run(
     await session.commit()
     return {"status": "deleted"}
 
-@router.post("/schedule")
+@router.post("/schedule", response_model=ScheduleCreated)
 async def create_schedule(
     cron_expression: str,
     watchlist_id: str | None = None,
@@ -452,7 +464,7 @@ async def create_schedule(
         "created_at": db_sched.created_at.isoformat() if db_sched.created_at else None,
     }
 
-@router.get("/schedules")
+@router.get("/schedules", response_model=ResearchScheduleList)
 async def list_schedules(
     user_id: str = settings.default_user_id,
     session: AsyncSession = Depends(get_session)
@@ -487,7 +499,7 @@ async def list_schedules(
         
     return {"schedules": result}
 
-@router.delete("/schedules/{schedule_id}")
+@router.delete("/schedules/{schedule_id}", response_model=StatusResult)
 async def delete_schedule(
     schedule_id: str,
     session: AsyncSession = Depends(get_session)
@@ -499,7 +511,7 @@ async def delete_schedule(
     return {"status": "deleted"}
 
 
-@router.get("/recommendations")
+@router.get("/recommendations", response_model=TickerRecommendationList)
 async def get_all_recommendations(
     user_id: str = settings.default_user_id,
     session: AsyncSession = Depends(get_session),
@@ -519,7 +531,7 @@ async def get_all_recommendations(
     return {"recommendations": recs}
 
 
-@router.get("/artifact/{run_id}/{artifact_type}")
+@router.get("/artifact/{run_id}/{artifact_type}", response_model=ResearchArtifact)
 async def get_research_artifact(
     run_id: str,
     artifact_type: Literal["macro", "sector", "ticker", "portfolio"],

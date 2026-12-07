@@ -8,6 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db import get_session
+from app.portfolio.schemas import (
+    HoldingQuote,
+    PortfolioResponse,
+    UploadErrorResponse,
+    UploadResult,
+    ValuedPortfolio,
+)
 from app.portfolio.service import (
     PortfolioValidationError,
     get_portfolio,
@@ -26,22 +33,27 @@ def _file_error(message: str, detail: str) -> JSONResponse:
     )
 
 
-@router.get("")
+@router.get("", response_model=PortfolioResponse)
 async def portfolio(session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
     return await get_portfolio(session, user_id=settings.default_user_id)
 
 
-@router.get("/quotes")
+@router.get("/quotes", response_model=dict[str, HoldingQuote], response_model_exclude_unset=True)
 async def portfolio_quotes(session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
     return await get_portfolio_quotes(session, user_id=settings.default_user_id)
 
 
-@router.get("/valued")
+@router.get("/valued", response_model=ValuedPortfolio)
 async def portfolio_valued(session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
     return await get_valued_portfolio(session, user_id=settings.default_user_id)
 
 
-@router.post("/upload", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/upload",
+    status_code=status.HTTP_201_CREATED,
+    response_model=UploadResult,
+    responses={status.HTTP_400_BAD_REQUEST: {"model": UploadErrorResponse}},
+)
 async def upload_portfolio(
     file: UploadFile = File(...),
     session: AsyncSession = Depends(get_session),
