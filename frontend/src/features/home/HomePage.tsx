@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useChatSessions, useCreateSession } from "../../api/queries";
 import { relativeTime } from "../../lib/format";
 import { Composer } from "../chat/Composer";
+import type { Lens } from "../chat/commands";
 import type { Mention } from "../chat/mentions";
 import { Briefing } from "./Briefing";
 
@@ -14,9 +15,9 @@ export default function HomePage() {
   const create = useCreateSession();
   const [prefill, setPrefill] = useState("");
 
-  function start(message: string, mentions: Mention[]) {
+  function start(message: string, mentions: Mention[], lenses: Lens[]) {
     create.mutate(undefined, {
-      onSuccess: (s) => navigate(`/chat/${s.id}`, { state: { initialMessage: message, mentions } }),
+      onSuccess: (s) => navigate(`/chat/${s.id}`, { state: { initialMessage: message, mentions, lenses } }),
     });
   }
 
