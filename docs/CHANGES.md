@@ -1,3 +1,9 @@
+### [2026-12-07] — Typed responses for the dict endpoints; docs reset
+- Portfolio, watchlist, artifacts and research endpoints declare Pydantic response models (`portfolio/schemas.py`, `watchlist/schemas.py`, `artifacts/schemas.py`, `research/api_schemas.py`); the JSON they send is unchanged. `test_api_shapes.py` pins the schemas and shapes.
+- Frontend uses the regenerated `schema.d.ts` for these endpoints; `callAs` and the hand-written response interfaces are gone, and `api/types.ts` keeps only aliases and the research SSE event shape.
+- `High_Level_Overview.md` rewritten for the current tree (feature packages, `/api/v1`, `chat/commands.py`, per-ticker research fan-out, worker, Mantine frontend). Finished plans moved to `docs/archive/`.
+- Invalidates the old overview's `graph.py`, `portfolio_service.py`, `/api` paths and Groq/Ollama-only provider notes.
+
 ### [2026-08-23] — Inspected 7 AM Scheduled Research Run Execution Status
 - Investigated non-execution of scheduled research run for 7:00 AM IST.
 - Identified root cause: FastAPI backend (APScheduler runner), frontend dev server, and Docker containers (`scale-finance-postgres`, `scale-finance-chroma`) were offline/stopped.

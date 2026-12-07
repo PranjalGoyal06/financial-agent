@@ -264,9 +264,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "type": "object",
-         "title": "Response Portfolio Api V1 Portfolio Get"
+         "$ref": "#/components/schemas/PortfolioResponse"
         }
        }
       }
@@ -287,7 +285,9 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
+         "additionalProperties": {
+          "$ref": "#/components/schemas/HoldingQuote"
+         },
          "type": "object",
          "title": "Response Portfolio Quotes Api V1 Portfolio Quotes Get"
         }
@@ -310,9 +310,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "type": "object",
-         "title": "Response Portfolio Valued Api V1 Portfolio Valued Get"
+         "$ref": "#/components/schemas/ValuedPortfolio"
         }
        }
       }
@@ -343,7 +341,17 @@
       "content": {
        "application/json": {
         "schema": {
-         "title": "Response Upload Portfolio Api V1 Portfolio Upload Post"
+         "$ref": "#/components/schemas/UploadResult"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UploadErrorResponse"
         }
        }
       }
@@ -386,7 +394,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/WatchlistList"
+        }
        }
       }
      },
@@ -435,7 +445,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/Watchlist"
+        }
        }
       }
      },
@@ -485,7 +497,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/MessageResponse"
+        }
        }
       }
      },
@@ -568,7 +582,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/WatchlistItems"
+        }
        }
       }
      },
@@ -616,7 +632,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/WatchlistItem"
+        }
        }
       }
      },
@@ -777,11 +795,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": {
-          "type": "string"
-         },
-         "title": "Response Trigger Research Api V1 Research Trigger Post"
+         "$ref": "#/components/schemas/RunStarted"
         }
        }
       }
@@ -824,11 +838,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": {
-          "type": "string"
-         },
-         "title": "Response Resume Research Api V1 Research Resume  Run Id  Post"
+         "$ref": "#/components/schemas/RunStarted"
         }
        }
       }
@@ -871,11 +881,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": {
-          "type": "string"
-         },
-         "title": "Response Cancel Research Api V1 Research Cancel  Run Id  Post"
+         "$ref": "#/components/schemas/CancelResult"
         }
        }
       }
@@ -918,9 +924,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": true,
-         "title": "Response Get Run Status Api V1 Research Status  Run Id  Get"
+         "$ref": "#/components/schemas/RunStatusResponse"
         }
        }
       }
@@ -978,7 +982,14 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": true
+         },
+         "title": "Response Get Run Logs Api V1 Research Logs  Run Id  Get"
+        }
        }
       }
      },
@@ -1079,9 +1090,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": true,
-         "title": "Response Get Run Events Api V1 Research Events  Run Id  Get"
+         "$ref": "#/components/schemas/RunEvents"
         }
        }
       }
@@ -1125,15 +1134,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": {
-          "type": "array",
-          "items": {
-           "type": "object",
-           "additionalProperties": true
-          }
-         },
-         "title": "Response List Runs Api V1 Research Runs Get"
+         "$ref": "#/components/schemas/ResearchRunList"
         }
        }
       }
@@ -1186,11 +1187,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": {
-          "type": "string"
-         },
-         "title": "Response Rename Run Api V1 Research Runs  Run Id  Patch"
+         "$ref": "#/components/schemas/StatusResult"
         }
        }
       }
@@ -1231,11 +1228,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": {
-          "type": "string"
-         },
-         "title": "Response Delete Run Api V1 Research Runs  Run Id  Delete"
+         "$ref": "#/components/schemas/StatusResult"
         }
        }
       }
@@ -1304,9 +1297,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": true,
-         "title": "Response Create Schedule Api V1 Research Schedule Post"
+         "$ref": "#/components/schemas/ScheduleCreated"
         }
        }
       }
@@ -1350,15 +1341,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": {
-          "type": "array",
-          "items": {
-           "type": "object",
-           "additionalProperties": true
-          }
-         },
-         "title": "Response List Schedules Api V1 Research Schedules Get"
+         "$ref": "#/components/schemas/ResearchScheduleList"
         }
        }
       }
@@ -1401,11 +1384,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": {
-          "type": "string"
-         },
-         "title": "Response Delete Schedule Api V1 Research Schedules  Schedule Id  Delete"
+         "$ref": "#/components/schemas/StatusResult"
         }
        }
       }
@@ -1449,15 +1428,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": {
-          "type": "array",
-          "items": {
-           "type": "object",
-           "additionalProperties": true
-          }
-         },
-         "title": "Response Get All Recommendations Api V1 Research Recommendations Get"
+         "$ref": "#/components/schemas/TickerRecommendationList"
         }
        }
       }
@@ -1533,9 +1504,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": true,
-         "title": "Response Get Research Artifact Api V1 Research Artifact  Run Id   Artifact Type  Get"
+         "$ref": "#/components/schemas/ResearchArtifact"
         }
        }
       }
@@ -1595,15 +1564,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": {
-          "type": "array",
-          "items": {
-           "type": "object",
-           "additionalProperties": true
-          }
-         },
-         "title": "Response List Artifacts Api V1 Artifacts Get"
+         "$ref": "#/components/schemas/ArtifactList"
         }
        }
       }
@@ -1655,9 +1616,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": true,
-         "title": "Response Upload Artifact Api V1 Artifacts Post"
+         "$ref": "#/components/schemas/ArtifactWriteResult"
         }
        }
       }
@@ -1764,9 +1723,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": true,
-         "title": "Response Rename Artifact Endpoint Api V1 Artifacts  Artifact Id  Patch"
+         "$ref": "#/components/schemas/ArtifactWriteResult"
         }
        }
       }
@@ -2110,6 +2067,95 @@
     ],
     "title": "ArtifactCreate"
    },
+   "ArtifactList": {
+    "properties": {
+     "artifacts": {
+      "items": {
+       "$ref": "#/components/schemas/ArtifactResponse"
+      },
+      "type": "array",
+      "title": "Artifacts"
+     }
+    },
+    "type": "object",
+    "required": [
+     "artifacts"
+    ],
+    "title": "ArtifactList"
+   },
+   "ArtifactResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "source_type": {
+      "type": "string",
+      "title": "Source Type"
+     },
+     "source_ref_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Ref Id"
+     },
+     "content_markdown": {
+      "type": "string",
+      "title": "Content Markdown"
+     },
+     "tags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Tags"
+     },
+     "metadata_json": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Metadata Json"
+     },
+     "created_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "source_type",
+     "source_ref_id",
+     "content_markdown",
+     "tags",
+     "metadata_json",
+     "created_at"
+    ],
+    "title": "ArtifactResponse"
+   },
    "ArtifactUpdate": {
     "properties": {
      "title": {
@@ -2126,6 +2172,29 @@
     },
     "type": "object",
     "title": "ArtifactUpdate"
+   },
+   "ArtifactWriteResult": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "status"
+    ],
+    "title": "ArtifactWriteResult"
    },
    "Asset": {
     "properties": {
@@ -2267,6 +2336,28 @@
      "top_news"
     ],
     "title": "BriefingResponse"
+   },
+   "CancelResult": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "cancelled",
+       "not_running"
+      ],
+      "title": "Status"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status",
+     "message"
+    ],
+    "title": "CancelResult"
    },
    "ChatHealthResponse": {
     "properties": {
@@ -2677,6 +2768,249 @@
     "title": "HistoricalDataResponse",
     "description": "OHLCV series for a ticker.\n\nLayer 1 (Raw fetch) \u2014 adjusted=True always for yfinance; field exists so a\nfuture provider can signal unadjusted closes without changing callers."
    },
+   "Holding": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "raw_ticker": {
+      "type": "string",
+      "title": "Raw Ticker"
+     },
+     "canonical_ticker": {
+      "type": "string",
+      "title": "Canonical Ticker"
+     },
+     "exchange": {
+      "type": "string",
+      "title": "Exchange"
+     },
+     "asset_class": {
+      "type": "string",
+      "title": "Asset Class"
+     },
+     "quantity": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Quantity"
+     },
+     "avg_cost": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Avg Cost"
+     },
+     "currency": {
+      "type": "string",
+      "title": "Currency"
+     },
+     "purchase_date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Purchase Date"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "raw_ticker",
+     "canonical_ticker",
+     "exchange",
+     "asset_class",
+     "quantity",
+     "avg_cost",
+     "currency",
+     "purchase_date",
+     "created_at"
+    ],
+    "title": "Holding"
+   },
+   "HoldingQuote": {
+    "properties": {
+     "ticker": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ticker"
+     },
+     "exchange": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Exchange"
+     },
+     "price": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price"
+     },
+     "day_change": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Day Change"
+     },
+     "day_change_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Day Change Pct"
+     },
+     "volume": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Volume"
+     },
+     "week52_high": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Week52 High"
+     },
+     "week52_low": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Week52 Low"
+     },
+     "provider": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider"
+     },
+     "fetched_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fetched At"
+     },
+     "fresh_until": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fresh Until"
+     },
+     "is_stale": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Stale"
+     },
+     "sparkline": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sparkline"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     }
+    },
+    "type": "object",
+    "title": "HoldingQuote",
+    "description": "A quote with a one-month sparkline, or only `error` when the fetch failed.\n\nServed with exclude_unset, so a failed quote carries just the error."
+   },
    "MarketQuote": {
     "properties": {
      "ticker": {
@@ -2772,6 +3106,19 @@
     ],
     "title": "MarketQuote",
     "description": "Live or recently-cached price snapshot for a single Indian equity ticker.\n\nLayer 1 (Raw fetch) \u2014 output suitable for direct citation.\nmarket_cap is intentionally absent; compute it as price \u00d7 shares_outstanding\nat the aggregation layer (Layer 2) to keep this schema a pure data carrier."
+   },
+   "MessageResponse": {
+    "properties": {
+     "message": {
+      "type": "string",
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "message"
+    ],
+    "title": "MessageResponse"
    },
    "Metric": {
     "properties": {
@@ -2912,6 +3259,54 @@
     ],
     "title": "PortfolioNetPnl"
    },
+   "PortfolioResponse": {
+    "properties": {
+     "user_id": {
+      "type": "string",
+      "title": "User Id"
+     },
+     "portfolio_id": {
+      "type": "string",
+      "title": "Portfolio Id"
+     },
+     "holdings": {
+      "items": {
+       "$ref": "#/components/schemas/Holding"
+      },
+      "type": "array",
+      "title": "Holdings"
+     },
+     "total_holdings": {
+      "type": "integer",
+      "title": "Total Holdings"
+     },
+     "realized_pnl": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Realized Pnl"
+     },
+     "updated_at": {
+      "type": "string",
+      "title": "Updated At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "user_id",
+     "portfolio_id",
+     "holdings",
+     "total_holdings",
+     "realized_pnl",
+     "updated_at"
+    ],
+    "title": "PortfolioResponse"
+   },
    "ProviderModels": {
     "properties": {
      "id": {
@@ -2960,6 +3355,423 @@
      "title"
     ],
     "title": "RenameRunRequest"
+   },
+   "ResearchArtifact": {
+    "properties": {
+     "run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Id"
+     },
+     "artifact_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Artifact Type"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target"
+     },
+     "content_markdown": {
+      "type": "string",
+      "title": "Content Markdown"
+     },
+     "evidence_pack": {
+      "items": {},
+      "type": "array",
+      "title": "Evidence Pack"
+     },
+     "recommendation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recommendation"
+     },
+     "confidence_score": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confidence Score"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "run_id",
+     "artifact_type",
+     "target",
+     "content_markdown",
+     "evidence_pack",
+     "recommendation",
+     "confidence_score",
+     "created_at"
+    ],
+    "title": "ResearchArtifact"
+   },
+   "ResearchRun": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "running",
+       "completed",
+       "failed",
+       "cancelled"
+      ],
+      "title": "Status"
+     },
+     "started_at": {
+      "type": "string",
+      "title": "Started At"
+     },
+     "completed_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Completed At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "status",
+     "started_at",
+     "completed_at"
+    ],
+    "title": "ResearchRun"
+   },
+   "ResearchRunList": {
+    "properties": {
+     "runs": {
+      "items": {
+       "$ref": "#/components/schemas/ResearchRun"
+      },
+      "type": "array",
+      "title": "Runs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "runs"
+    ],
+    "title": "ResearchRunList"
+   },
+   "ResearchSchedule": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "cron_expression": {
+      "type": "string",
+      "title": "Cron Expression"
+     },
+     "watchlist_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Watchlist Id"
+     },
+     "watchlist_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Watchlist Name"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active"
+     },
+     "next_run_time": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Run Time"
+     },
+     "created_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "cron_expression",
+     "watchlist_id",
+     "watchlist_name",
+     "is_active",
+     "next_run_time",
+     "created_at"
+    ],
+    "title": "ResearchSchedule"
+   },
+   "ResearchScheduleList": {
+    "properties": {
+     "schedules": {
+      "items": {
+       "$ref": "#/components/schemas/ResearchSchedule"
+      },
+      "type": "array",
+      "title": "Schedules"
+     }
+    },
+    "type": "object",
+    "required": [
+     "schedules"
+    ],
+    "title": "ResearchScheduleList"
+   },
+   "RunEvent": {
+    "properties": {
+     "timestamp": {
+      "type": "string",
+      "title": "Timestamp"
+     },
+     "node": {
+      "type": "string",
+      "title": "Node"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target"
+     },
+     "event_type": {
+      "type": "string",
+      "title": "Event Type"
+     },
+     "level": {
+      "type": "string",
+      "title": "Level"
+     },
+     "summary": {
+      "type": "string",
+      "title": "Summary"
+     },
+     "payload": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Payload"
+     }
+    },
+    "type": "object",
+    "required": [
+     "timestamp",
+     "node",
+     "target",
+     "event_type",
+     "level",
+     "summary",
+     "payload"
+    ],
+    "title": "RunEvent"
+   },
+   "RunEvents": {
+    "properties": {
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "events": {
+      "items": {
+       "$ref": "#/components/schemas/RunEvent"
+      },
+      "type": "array",
+      "title": "Events"
+     }
+    },
+    "type": "object",
+    "required": [
+     "run_id",
+     "events"
+    ],
+    "title": "RunEvents"
+   },
+   "RunStarted": {
+    "properties": {
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "run_id",
+     "status"
+    ],
+    "title": "RunStarted"
+   },
+   "RunStatusResponse": {
+    "properties": {
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "running",
+       "completed",
+       "failed",
+       "cancelled"
+      ],
+      "title": "Status"
+     },
+     "failed_sections": {
+      "type": "integer",
+      "title": "Failed Sections"
+     },
+     "errors": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Errors"
+     }
+    },
+    "type": "object",
+    "required": [
+     "run_id",
+     "status",
+     "failed_sections",
+     "errors"
+    ],
+    "title": "RunStatusResponse"
+   },
+   "ScheduleCreated": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "cron_expression": {
+      "type": "string",
+      "title": "Cron Expression"
+     },
+     "watchlist_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Watchlist Id"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active"
+     },
+     "created_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "cron_expression",
+     "watchlist_id",
+     "is_active",
+     "created_at"
+    ],
+    "title": "ScheduleCreated"
    },
    "ServiceStatus": {
     "properties": {
@@ -3018,6 +3830,19 @@
     ],
     "title": "ServiceStatus"
    },
+   "StatusResult": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "title": "Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status"
+    ],
+    "title": "StatusResult"
+   },
    "StockResponse": {
     "properties": {
      "symbol": {
@@ -3070,6 +3895,158 @@
     ],
     "title": "StockResponse"
    },
+   "TickerRecommendation": {
+    "properties": {
+     "ticker": {
+      "type": "string",
+      "title": "Ticker"
+     },
+     "recommendation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recommendation"
+     },
+     "confidence_score": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confidence Score"
+     },
+     "last_updated": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Last Updated"
+     },
+     "run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ticker",
+     "recommendation",
+     "confidence_score",
+     "last_updated",
+     "run_id"
+    ],
+    "title": "TickerRecommendation"
+   },
+   "TickerRecommendationList": {
+    "properties": {
+     "recommendations": {
+      "items": {
+       "$ref": "#/components/schemas/TickerRecommendation"
+      },
+      "type": "array",
+      "title": "Recommendations"
+     }
+    },
+    "type": "object",
+    "required": [
+     "recommendations"
+    ],
+    "title": "TickerRecommendationList"
+   },
+   "UploadErrorResponse": {
+    "properties": {
+     "message": {
+      "type": "string",
+      "title": "Message"
+     },
+     "errors": {
+      "items": {
+       "$ref": "#/components/schemas/UploadFieldError"
+      },
+      "type": "array",
+      "title": "Errors"
+     }
+    },
+    "type": "object",
+    "required": [
+     "message",
+     "errors"
+    ],
+    "title": "UploadErrorResponse"
+   },
+   "UploadFieldError": {
+    "properties": {
+     "row": {
+      "type": "integer",
+      "title": "Row"
+     },
+     "field": {
+      "type": "string",
+      "title": "Field"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "row",
+     "field",
+     "message"
+    ],
+    "title": "UploadFieldError"
+   },
+   "UploadResult": {
+    "properties": {
+     "import_id": {
+      "type": "string",
+      "title": "Import Id"
+     },
+     "imported_count": {
+      "type": "integer",
+      "title": "Imported Count"
+     },
+     "holdings": {
+      "items": {
+       "$ref": "#/components/schemas/Holding"
+      },
+      "type": "array",
+      "title": "Holdings"
+     },
+     "warnings": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Warnings"
+     }
+    },
+    "type": "object",
+    "required": [
+     "import_id",
+     "imported_count",
+     "holdings",
+     "warnings"
+    ],
+    "title": "UploadResult"
+   },
    "ValidationError": {
     "properties": {
      "loc": {
@@ -3110,6 +4087,203 @@
     ],
     "title": "ValidationError"
    },
+   "ValuedHolding": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "raw_ticker": {
+      "type": "string",
+      "title": "Raw Ticker"
+     },
+     "canonical_ticker": {
+      "type": "string",
+      "title": "Canonical Ticker"
+     },
+     "exchange": {
+      "type": "string",
+      "title": "Exchange"
+     },
+     "asset_class": {
+      "type": "string",
+      "title": "Asset Class"
+     },
+     "quantity": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Quantity"
+     },
+     "avg_cost": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Avg Cost"
+     },
+     "currency": {
+      "type": "string",
+      "title": "Currency"
+     },
+     "purchase_date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Purchase Date"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "market_value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Market Value"
+     },
+     "unrealized_pnl_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unrealized Pnl Pct"
+     },
+     "recommendation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recommendation"
+     },
+     "confidence_score": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confidence Score"
+     },
+     "last_updated": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Updated"
+     },
+     "run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "raw_ticker",
+     "canonical_ticker",
+     "exchange",
+     "asset_class",
+     "quantity",
+     "avg_cost",
+     "currency",
+     "purchase_date",
+     "created_at",
+     "market_value",
+     "unrealized_pnl_pct",
+     "recommendation",
+     "confidence_score",
+     "last_updated",
+     "run_id"
+    ],
+    "title": "ValuedHolding"
+   },
+   "ValuedPortfolio": {
+    "properties": {
+     "summary": {
+      "$ref": "#/components/schemas/ValuedSummary"
+     },
+     "holdings": {
+      "items": {
+       "$ref": "#/components/schemas/ValuedHolding"
+      },
+      "type": "array",
+      "title": "Holdings"
+     }
+    },
+    "type": "object",
+    "required": [
+     "summary",
+     "holdings"
+    ],
+    "title": "ValuedPortfolio"
+   },
+   "ValuedSummary": {
+    "properties": {
+     "total_market_value": {
+      "type": "number",
+      "title": "Total Market Value"
+     },
+     "total_unrealized_pnl": {
+      "type": "number",
+      "title": "Total Unrealized Pnl"
+     },
+     "realized_pnl": {
+      "type": "number",
+      "title": "Realized Pnl"
+     }
+    },
+    "type": "object",
+    "required": [
+     "total_market_value",
+     "total_unrealized_pnl",
+     "realized_pnl"
+    ],
+    "title": "ValuedSummary"
+   },
    "VixMetric": {
     "properties": {
      "value": {
@@ -3141,6 +4315,34 @@
     ],
     "title": "VixMetric"
    },
+   "Watchlist": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "slug": {
+      "type": "string",
+      "title": "Slug"
+     },
+     "type": {
+      "type": "string",
+      "title": "Type"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "slug",
+     "type"
+    ],
+    "title": "Watchlist"
+   },
    "WatchlistCreateRequest": {
     "properties": {
      "name": {
@@ -3153,6 +4355,29 @@
      "name"
     ],
     "title": "WatchlistCreateRequest"
+   },
+   "WatchlistItem": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "ticker": {
+      "type": "string",
+      "title": "Ticker"
+     },
+     "exchange": {
+      "type": "string",
+      "title": "Exchange"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "ticker",
+     "exchange"
+    ],
+    "title": "WatchlistItem"
    },
    "WatchlistItemRequest": {
     "properties": {
@@ -3171,6 +4396,38 @@
      "ticker"
     ],
     "title": "WatchlistItemRequest"
+   },
+   "WatchlistItems": {
+    "properties": {
+     "tickers": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Tickers"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tickers"
+    ],
+    "title": "WatchlistItems"
+   },
+   "WatchlistList": {
+    "properties": {
+     "watchlists": {
+      "items": {
+       "$ref": "#/components/schemas/Watchlist"
+      },
+      "type": "array",
+      "title": "Watchlists"
+     }
+    },
+    "type": "object",
+    "required": [
+     "watchlists"
+    ],
+    "title": "WatchlistList"
    }
   }
  }

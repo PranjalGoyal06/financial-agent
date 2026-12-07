@@ -731,10 +731,45 @@ export interface components {
              */
             source_type?: string;
         };
+        /** ArtifactList */
+        ArtifactList: {
+            /** Artifacts */
+            artifacts: components["schemas"]["ArtifactResponse"][];
+        };
+        /** ArtifactResponse */
+        ArtifactResponse: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Source Type */
+            source_type: string;
+            /** Source Ref Id */
+            source_ref_id: string | null;
+            /** Content Markdown */
+            content_markdown: string;
+            /** Tags */
+            tags: string[];
+            /** Metadata Json */
+            metadata_json: {
+                [key: string]: unknown;
+            } | null;
+            /** Created At */
+            created_at: string | null;
+        };
         /** ArtifactUpdate */
         ArtifactUpdate: {
             /** Title */
             title?: string | null;
+        };
+        /** ArtifactWriteResult */
+        ArtifactWriteResult: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Status */
+            status: string;
         };
         /**
          * Asset
@@ -801,6 +836,16 @@ export interface components {
             no_action: components["schemas"]["NoActionData"];
             /** Top News */
             top_news: components["schemas"]["NewsItem"][];
+        };
+        /** CancelResult */
+        CancelResult: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "cancelled" | "not_running";
+            /** Message */
+            message: string;
         };
         /** ChatHealthResponse */
         ChatHealthResponse: {
@@ -967,6 +1012,65 @@ export interface components {
              */
             fetched_at: string;
         };
+        /** Holding */
+        Holding: {
+            /** Id */
+            id: string;
+            /** Raw Ticker */
+            raw_ticker: string;
+            /** Canonical Ticker */
+            canonical_ticker: string;
+            /** Exchange */
+            exchange: string;
+            /** Asset Class */
+            asset_class: string;
+            /** Quantity */
+            quantity: number;
+            /** Avg Cost */
+            avg_cost: number;
+            /** Currency */
+            currency: string;
+            /** Purchase Date */
+            purchase_date: string | null;
+            /** Created At */
+            created_at: string;
+        };
+        /**
+         * HoldingQuote
+         * @description A quote with a one-month sparkline, or only `error` when the fetch failed.
+         *
+         *     Served with exclude_unset, so a failed quote carries just the error.
+         */
+        HoldingQuote: {
+            /** Ticker */
+            ticker?: string | null;
+            /** Exchange */
+            exchange?: string | null;
+            /** Price */
+            price?: number | null;
+            /** Day Change */
+            day_change?: number | null;
+            /** Day Change Pct */
+            day_change_pct?: number | null;
+            /** Volume */
+            volume?: number | null;
+            /** Week52 High */
+            week52_high?: number | null;
+            /** Week52 Low */
+            week52_low?: number | null;
+            /** Provider */
+            provider?: string | null;
+            /** Fetched At */
+            fetched_at?: string | null;
+            /** Fresh Until */
+            fresh_until?: string | null;
+            /** Is Stale */
+            is_stale?: boolean | null;
+            /** Sparkline */
+            sparkline?: number[] | null;
+            /** Error */
+            error?: string | null;
+        };
         /**
          * MarketQuote
          * @description Live or recently-cached price snapshot for a single Indian equity ticker.
@@ -1009,6 +1113,11 @@ export interface components {
             fresh_until: string;
             /** Is Stale */
             is_stale: boolean;
+        };
+        /** MessageResponse */
+        MessageResponse: {
+            /** Message */
+            message: string;
         };
         /** Metric */
         Metric: {
@@ -1059,6 +1168,21 @@ export interface components {
             /** Pct */
             pct: number;
         };
+        /** PortfolioResponse */
+        PortfolioResponse: {
+            /** User Id */
+            user_id: string;
+            /** Portfolio Id */
+            portfolio_id: string;
+            /** Holdings */
+            holdings: components["schemas"]["Holding"][];
+            /** Total Holdings */
+            total_holdings: number;
+            /** Realized Pnl */
+            realized_pnl: number;
+            /** Updated At */
+            updated_at: string;
+        };
         /** ProviderModels */
         ProviderModels: {
             /** Id */
@@ -1077,6 +1201,128 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** ResearchArtifact */
+        ResearchArtifact: {
+            /** Run Id */
+            run_id: string | null;
+            /** Artifact Type */
+            artifact_type: string | null;
+            /** Target */
+            target: string | null;
+            /** Content Markdown */
+            content_markdown: string;
+            /** Evidence Pack */
+            evidence_pack: unknown[];
+            /** Recommendation */
+            recommendation: string | null;
+            /** Confidence Score */
+            confidence_score: number | null;
+            /** Created At */
+            created_at: string;
+        };
+        /** ResearchRun */
+        ResearchRun: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "completed" | "failed" | "cancelled";
+            /** Started At */
+            started_at: string;
+            /** Completed At */
+            completed_at: string | null;
+        };
+        /** ResearchRunList */
+        ResearchRunList: {
+            /** Runs */
+            runs: components["schemas"]["ResearchRun"][];
+        };
+        /** ResearchSchedule */
+        ResearchSchedule: {
+            /** Id */
+            id: string;
+            /** Cron Expression */
+            cron_expression: string;
+            /** Watchlist Id */
+            watchlist_id: string | null;
+            /** Watchlist Name */
+            watchlist_name: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Next Run Time */
+            next_run_time: string | null;
+            /** Created At */
+            created_at: string | null;
+        };
+        /** ResearchScheduleList */
+        ResearchScheduleList: {
+            /** Schedules */
+            schedules: components["schemas"]["ResearchSchedule"][];
+        };
+        /** RunEvent */
+        RunEvent: {
+            /** Timestamp */
+            timestamp: string;
+            /** Node */
+            node: string;
+            /** Target */
+            target: string | null;
+            /** Event Type */
+            event_type: string;
+            /** Level */
+            level: string;
+            /** Summary */
+            summary: string;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+        };
+        /** RunEvents */
+        RunEvents: {
+            /** Run Id */
+            run_id: string;
+            /** Events */
+            events: components["schemas"]["RunEvent"][];
+        };
+        /** RunStarted */
+        RunStarted: {
+            /** Run Id */
+            run_id: string;
+            /** Status */
+            status: string;
+        };
+        /** RunStatusResponse */
+        RunStatusResponse: {
+            /** Run Id */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "completed" | "failed" | "cancelled";
+            /** Failed Sections */
+            failed_sections: number;
+            /** Errors */
+            errors: string[];
+        };
+        /** ScheduleCreated */
+        ScheduleCreated: {
+            /** Id */
+            id: string;
+            /** Cron Expression */
+            cron_expression: string;
+            /** Watchlist Id */
+            watchlist_id: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Created At */
+            created_at: string | null;
+        };
         /** ServiceStatus */
         ServiceStatus: {
             /** Ok */
@@ -1089,6 +1335,11 @@ export interface components {
             last_success?: string | null;
             /** Message */
             message?: string | null;
+        };
+        /** StatusResult */
+        StatusResult: {
+            /** Status */
+            status: string;
         };
         /** StockResponse */
         StockResponse: {
@@ -1106,6 +1357,54 @@ export interface components {
              */
             exchange?: string | null;
         };
+        /** TickerRecommendation */
+        TickerRecommendation: {
+            /** Ticker */
+            ticker: string;
+            /** Recommendation */
+            recommendation: string | null;
+            /** Confidence Score */
+            confidence_score: number | null;
+            /**
+             * Last Updated
+             * Format: date-time
+             */
+            last_updated: string;
+            /** Run Id */
+            run_id: string | null;
+        };
+        /** TickerRecommendationList */
+        TickerRecommendationList: {
+            /** Recommendations */
+            recommendations: components["schemas"]["TickerRecommendation"][];
+        };
+        /** UploadErrorResponse */
+        UploadErrorResponse: {
+            /** Message */
+            message: string;
+            /** Errors */
+            errors: components["schemas"]["UploadFieldError"][];
+        };
+        /** UploadFieldError */
+        UploadFieldError: {
+            /** Row */
+            row: number;
+            /** Field */
+            field: string;
+            /** Message */
+            message: string;
+        };
+        /** UploadResult */
+        UploadResult: {
+            /** Import Id */
+            import_id: string;
+            /** Imported Count */
+            imported_count: number;
+            /** Holdings */
+            holdings: components["schemas"]["Holding"][];
+            /** Warnings */
+            warnings: string[];
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1119,6 +1418,56 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** ValuedHolding */
+        ValuedHolding: {
+            /** Id */
+            id: string;
+            /** Raw Ticker */
+            raw_ticker: string;
+            /** Canonical Ticker */
+            canonical_ticker: string;
+            /** Exchange */
+            exchange: string;
+            /** Asset Class */
+            asset_class: string;
+            /** Quantity */
+            quantity: number;
+            /** Avg Cost */
+            avg_cost: number;
+            /** Currency */
+            currency: string;
+            /** Purchase Date */
+            purchase_date: string | null;
+            /** Created At */
+            created_at: string;
+            /** Market Value */
+            market_value: number | null;
+            /** Unrealized Pnl Pct */
+            unrealized_pnl_pct: number | null;
+            /** Recommendation */
+            recommendation: string | null;
+            /** Confidence Score */
+            confidence_score: number | null;
+            /** Last Updated */
+            last_updated: string | null;
+            /** Run Id */
+            run_id: string | null;
+        };
+        /** ValuedPortfolio */
+        ValuedPortfolio: {
+            summary: components["schemas"]["ValuedSummary"];
+            /** Holdings */
+            holdings: components["schemas"]["ValuedHolding"][];
+        };
+        /** ValuedSummary */
+        ValuedSummary: {
+            /** Total Market Value */
+            total_market_value: number;
+            /** Total Unrealized Pnl */
+            total_unrealized_pnl: number;
+            /** Realized Pnl */
+            realized_pnl: number;
+        };
         /** VixMetric */
         VixMetric: {
             /** Value */
@@ -1129,10 +1478,30 @@ export interface components {
              */
             tier: "low" | "moderate" | "elevated" | "high" | "unknown";
         };
+        /** Watchlist */
+        Watchlist: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Type */
+            type: string;
+        };
         /** WatchlistCreateRequest */
         WatchlistCreateRequest: {
             /** Name */
             name: string;
+        };
+        /** WatchlistItem */
+        WatchlistItem: {
+            /** Id */
+            id: string;
+            /** Ticker */
+            ticker: string;
+            /** Exchange */
+            exchange: string;
         };
         /** WatchlistItemRequest */
         WatchlistItemRequest: {
@@ -1143,6 +1512,16 @@ export interface components {
              * @default NSE
              */
             exchange?: string;
+        };
+        /** WatchlistItems */
+        WatchlistItems: {
+            /** Tickers */
+            tickers: string[];
+        };
+        /** WatchlistList */
+        WatchlistList: {
+            /** Watchlists */
+            watchlists: components["schemas"]["Watchlist"][];
         };
     };
     responses: never;
@@ -1376,9 +1755,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["PortfolioResponse"];
                 };
             };
         };
@@ -1399,7 +1776,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        [key: string]: components["schemas"]["HoldingQuote"];
                     };
                 };
             };
@@ -1420,9 +1797,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ValuedPortfolio"];
                 };
             };
         };
@@ -1446,7 +1821,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UploadResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadErrorResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1477,7 +1861,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["WatchlistList"];
                 };
             };
             /** @description Validation Error */
@@ -1512,7 +1896,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Watchlist"];
                 };
             };
             /** @description Validation Error */
@@ -1576,7 +1960,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MessageResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1609,7 +1993,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["WatchlistItems"];
                 };
             };
             /** @description Validation Error */
@@ -1644,7 +2028,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["WatchlistItem"];
                 };
             };
             /** @description Validation Error */
@@ -1740,9 +2124,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["RunStarted"];
                 };
             };
             /** @description Validation Error */
@@ -1773,9 +2155,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["RunStarted"];
                 };
             };
             /** @description Validation Error */
@@ -1806,9 +2186,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["CancelResult"];
                 };
             };
             /** @description Validation Error */
@@ -1839,9 +2217,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["RunStatusResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1874,7 +2250,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
                 };
             };
             /** @description Validation Error */
@@ -1939,9 +2317,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["RunEvents"];
                 };
             };
             /** @description Validation Error */
@@ -1972,11 +2348,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: {
-                            [key: string]: unknown;
-                        }[];
-                    };
+                    "application/json": components["schemas"]["ResearchRunList"];
                 };
             };
             /** @description Validation Error */
@@ -2007,9 +2379,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["StatusResult"];
                 };
             };
             /** @description Validation Error */
@@ -2044,9 +2414,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["StatusResult"];
                 };
             };
             /** @description Validation Error */
@@ -2079,9 +2447,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ScheduleCreated"];
                 };
             };
             /** @description Validation Error */
@@ -2112,11 +2478,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: {
-                            [key: string]: unknown;
-                        }[];
-                    };
+                    "application/json": components["schemas"]["ResearchScheduleList"];
                 };
             };
             /** @description Validation Error */
@@ -2147,9 +2509,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["StatusResult"];
                 };
             };
             /** @description Validation Error */
@@ -2180,11 +2540,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: {
-                            [key: string]: unknown;
-                        }[];
-                    };
+                    "application/json": components["schemas"]["TickerRecommendationList"];
                 };
             };
             /** @description Validation Error */
@@ -2219,9 +2575,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ResearchArtifact"];
                 };
             };
             /** @description Validation Error */
@@ -2253,11 +2607,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: {
-                            [key: string]: unknown;
-                        }[];
-                    };
+                    "application/json": components["schemas"]["ArtifactList"];
                 };
             };
             /** @description Validation Error */
@@ -2292,9 +2642,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ArtifactWriteResult"];
                 };
             };
             /** @description Validation Error */
@@ -2362,9 +2710,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ArtifactWriteResult"];
                 };
             };
             /** @description Validation Error */

@@ -1,9 +1,17 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db import get_session
+from app.watchlist.schemas import (
+    MessageResponse,
+    Watchlist,
+    WatchlistCreateRequest,
+    WatchlistItem,
+    WatchlistItemRequest,
+    WatchlistItems,
+    WatchlistList,
+)
 from app.watchlist.service import (
     add_to_watchlist,
     create_watchlist,
@@ -17,15 +25,8 @@ from app.watchlist.service import (
 
 router = APIRouter(prefix="/watchlists", tags=["watchlists"])
 
-class WatchlistCreateRequest(BaseModel):
-    name: str
 
-class WatchlistItemRequest(BaseModel):
-    ticker: str
-    exchange: str = "NSE"
-
-
-@router.get("")
+@router.get("", response_model=WatchlistList)
 async def get_watchlists_endpoint(
     user_id: str = settings.default_user_id,
     session: AsyncSession = Depends(get_session)
@@ -47,7 +48,7 @@ async def get_watchlists_endpoint(
     }
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=Watchlist)
 async def create_watchlist_endpoint(
     req: WatchlistCreateRequest,
     user_id: str = settings.default_user_id,
@@ -58,7 +59,7 @@ async def create_watchlist_endpoint(
     return {"id": wl.id, "name": wl.name, "slug": wl.slug, "type": wl.type}
 
 
-@router.patch("/{watchlist_id}")
+@router.patch("/{watchlist_id}", response_model=MessageResponse)
 async def rename_watchlist_endpoint(
     watchlist_id: str,
     req: WatchlistCreateRequest,
@@ -82,7 +83,7 @@ async def delete_watchlist_endpoint(
     await session.commit()
 
 
-@router.get("/{watchlist_id}/items")
+@router.get("/{watchlist_id}/items", response_model=WatchlistItems)
 async def get_watchlist_items_endpoint(
     watchlist_id: str,
     user_id: str = settings.default_user_id,
@@ -92,7 +93,7 @@ async def get_watchlist_items_endpoint(
     return {"tickers": tickers}
 
 
-@router.post("/{watchlist_id}/items", status_code=status.HTTP_201_CREATED)
+@router.post("/{watchlist_id}/items", status_code=status.HTTP_201_CREATED, response_model=WatchlistItem)
 async def add_watchlist_item_endpoint(
     watchlist_id: str,
     req: WatchlistItemRequest,

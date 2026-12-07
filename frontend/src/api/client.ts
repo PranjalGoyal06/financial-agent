@@ -40,11 +40,3 @@ export async function call<T>(request: Promise<FetchResult<T>>): Promise<T> {
   }
   return data as T;
 }
-
-/**
- * Same as `call`, for endpoints that do not declare a response model yet: the
- * schema types them as a loose object, so the caller names the shape.
- */
-export async function callAs<T>(request: Promise<FetchResult<unknown>>): Promise<T> {
-  return (await call(request)) as T;
-}

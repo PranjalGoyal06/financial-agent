@@ -5,10 +5,15 @@ import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.artifacts.schemas import (
+    ArtifactCreate,
+    ArtifactList,
+    ArtifactUpdate,
+    ArtifactWriteResult,
+)
 from app.config import settings
 from app.db import get_session
 from app.models import Artifact
@@ -18,19 +23,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/artifacts", tags=["Artifacts"])
 
 
-class ArtifactCreate(BaseModel):
-    title: str
-    content_markdown: str
-    tags: list[str] = []
-    metadata_json: dict[str, Any] = {}
-    source_type: str = "user_upload"
-
-
-class ArtifactUpdate(BaseModel):
-    title: str | None = None
-
-
-@router.get("")
+@router.get("", response_model=ArtifactList)
 async def list_artifacts(
     source_type: str | None = None,
     user_id: str = settings.default_user_id,
@@ -61,7 +54,7 @@ async def list_artifacts(
     return {"artifacts": items}
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=ArtifactWriteResult)
 async def upload_artifact(
     artifact_in: ArtifactCreate,
     user_id: str = settings.default_user_id,
@@ -105,7 +98,7 @@ async def delete_artifact_endpoint(
     await session.commit()
 
 
-@router.patch("/{artifact_id}")
+@router.patch("/{artifact_id}", response_model=ArtifactWriteResult)
 async def rename_artifact_endpoint(
     artifact_id: str,
     artifact_update: ArtifactUpdate,
