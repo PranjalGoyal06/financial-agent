@@ -18,6 +18,7 @@ def get_portfolio_messages(
     ticker_recs: dict[str, dict],
     correlation_matrix: dict[str, dict[str, float | None]],
     pack: EvidencePack,
+    drift_reports: dict[str, str] | None = None,
 ) -> list[dict[str, str]]:
     """Return the system and user messages for the Portfolio Synthesis node."""
     formatted_evidence = format_evidence_pack(pack)
@@ -33,6 +34,8 @@ def get_portfolio_messages(
         for tick, data in ticker_recs.items()
     )
 
+    drift_str = "\n".join(f"- {tick}: {text}" for tick, text in (drift_reports or {}).items()) or "None."
+
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
         {
@@ -44,6 +47,7 @@ def get_portfolio_messages(
                 ticker_recommendations=ticker_recs_str,
                 correlation_matrix=json.dumps(correlation_matrix, indent=2),
                 formatted_evidence=formatted_evidence,
+                drift_reports=drift_str,
             ),
         },
     ]

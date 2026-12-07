@@ -355,33 +355,12 @@ async def portfolio_synthesis_node(state: ResearchState) -> dict:
             )
         )
         
+    # Only fetched or computed items are evidence. Macro items keep their own ids
+    # and provenance; model-written text (drift reports) goes to the prompt as
+    # context and is never citable.
     macro_pack = state.get("macro_evidence")
-    if macro_pack and macro_pack.items:
-        macro_summaries = [it.summary for it in macro_pack.items[:2]]
-        items.append(
-            EvidenceItem(
-                id="macro_portfolio_context",
-                type="prior_artifact",
-                source="internal_computation",
-                fetched_at=fetched_at,
-                freshness="same_day",
-                summary=f"Top Macro context lines: {' | '.join(macro_summaries)}",
-            )
-        )
-        
-    # Inject drift reports into evidence if any exist
-    drift_reports = state.get("drift_reports", {})
-    if drift_reports:
-        items.append(
-            EvidenceItem(
-                id="reconciliation_drift_reports",
-                type="computed_metric",
-                source="reconciliation_node",
-                fetched_at=fetched_at,
-                freshness="same_day",
-                summary=json.dumps({"drift_reports": drift_reports}),
-            )
-        )
+    if macro_pack:
+        items.extend(macro_pack.items[:2])
 
     pack = EvidencePack(
         pack_id=f"{run_id}_portfolio",
@@ -397,6 +376,7 @@ async def portfolio_synthesis_node(state: ResearchState) -> dict:
         ticker_recs=ticker_recs,
         correlation_matrix=correlation_matrix,
         pack=pack,
+        drift_reports=state.get("drift_reports") or {},
     )
     model = structured_for_role(PortfolioSynthesis, "research_cio", temperature=0.1)
 
