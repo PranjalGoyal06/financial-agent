@@ -31,7 +31,8 @@ def test_build_log_rows_records_verdict_price_and_date():
 
     assert rows["TCS.NS"].recommendation == "hold"
     assert rows["TCS.NS"].price_at_recommendation == Decimal("3900.5")
-    assert rows["TCS.NS"].target_price == Decimal("4100.0")
+    # A model-written target price is never logged; the column stays null.
+    assert rows["TCS.NS"].target_price is None
     assert rows["TCS.NS"].recommended_on == date(2026, 12, 6)
     # A missing quote still logs the verdict, with a null price.
     assert rows["INFY.NS"].price_at_recommendation is None

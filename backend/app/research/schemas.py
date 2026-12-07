@@ -44,9 +44,6 @@ class TickerSynthesis(BaseModel):
     confidence_score: int = Field(
         ge=0, le=100, description="Confidence in the recommendation (0-100)"
     )
-    target_price: float | None = Field(
-        default=None, description="12-month target price (INR), or null if insufficient data"
-    )
     rationale: list[str] = Field(
         description="Key points of investment rationale with [id] citations"
     )
@@ -71,13 +68,16 @@ class TickerSynthesis(BaseModel):
 
 
 class CioDelta(BaseModel):
-    """The CIO step's verdict: only the fields it may change, not a rewritten thesis."""
+    """The CIO step's verdict: only the fields it may change, not a rewritten thesis.
+
+    There is no target price: a price target is a calculation, and the model
+    does not calculate. One returns only from a deterministic valuation tool.
+    """
 
     recommendation: Literal[
         "buy", "add", "hold", "reduce", "sell", "strong_sell", "watch", "no_action", "insufficient_data"
     ]
     confidence_score: int = Field(ge=0, le=100, description="Confidence in the recommendation (0-100)")
-    target_price: float | None = Field(default=None, description="12-month target price (INR), or null")
     what_changed_and_why: str = Field(
         description="What you changed from the analyst's thesis (recommendation, confidence, target, or nothing) and why, citing [id]s."
     )

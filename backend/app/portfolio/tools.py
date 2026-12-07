@@ -10,7 +10,7 @@ from app.portfolio.service import get_ticker_recommendation
 _REC_DESC = (
     "Retrieve the latest deep research recommendation and analysis summary "
     "for an Indian equity ticker. Use this to review prior research conclusions, "
-    "target prices, and confidence levels. Ticker must end with .NS or .BO."
+    "and confidence levels. Ticker must end with .NS or .BO."
 )
 
 

@@ -260,7 +260,6 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
         # Merge frontier changes into final output
         final_output.recommendation = cio_judgment.recommendation
         final_output.confidence_score = cio_judgment.confidence_score
-        final_output.target_price = cio_judgment.target_price
         # Add the frontier reasoning to the rationale
         final_output.rationale.insert(0, f"CIO Judgment: {cio_judgment.what_changed_and_why}")
         run_logger.log_event("ts_cio", "node_complete", f"CIO Judgment complete for {ticker}", target=ticker)

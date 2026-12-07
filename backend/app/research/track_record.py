@@ -45,14 +45,15 @@ def build_log_rows(
     rows = []
     for ticker, synth in syntheses.items():
         price, currency = prices.get(ticker, (None, None))
-        target = getattr(synth, "target_price", None)
         rows.append(
             RecommendationLogModel(
                 run_id=run_id,
                 ticker=ticker,
                 recommendation=synth.recommendation,
                 confidence_score=getattr(synth, "confidence_score", None),
-                target_price=Decimal(str(target)) if target is not None else None,
+                # Null until a deterministic valuation tool supplies one with a
+                # stated basis; model-written price targets are never logged.
+                target_price=None,
                 price_at_recommendation=price,
                 currency=currency,
                 recommended_on=on,

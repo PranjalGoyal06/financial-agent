@@ -11,7 +11,7 @@ import pytest
 from app.evidence.schemas import EvidenceItem, EvidencePack
 from app.research import citations
 from app.research.nodes import synthesis
-from app.research.schemas import MacroSynthesis, PortfolioSynthesis
+from app.research.schemas import CioDelta, MacroSynthesis, PortfolioSynthesis, TickerSynthesis
 from pydantic import ValidationError
 
 NOW = datetime.now(timezone.utc)
@@ -95,3 +95,16 @@ def test_portfolio_synthesis_cannot_cite_the_drift_report(monkeypatch):
 
     assert "Fallback" in out["portfolio_synthesis"].analysis_markdown
     assert out["errors"]
+
+
+# ── Target price ────────────────────────────────────────────────────────────
+
+
+def test_model_schemas_have_no_target_price():
+    assert "target_price" not in TickerSynthesis.model_fields
+    assert "target_price" not in CioDelta.model_fields
+    # A model that volunteers one anyway has it dropped, not stored.
+    delta = CioDelta.model_validate({
+        "recommendation": "buy", "confidence_score": 70, "target_price": 5000, "what_changed_and_why": "x",
+    })
+    assert not hasattr(delta, "target_price")
