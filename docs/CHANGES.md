@@ -1,3 +1,8 @@
+### [2026-12-07] — Research architecture evaluation and direction (docs only)
+- Added `docs/RESEARCH_ARCHITECTURE.md`: current research pipeline, strengths and weaknesses, conflicts with the roadmap, alternatives, recommended direction and a ten-step implementation plan.
+- Why: the roadmap's research work (scoped and question research, persistent tasks, chat hand-off) needs an agreed design before code.
+- Recommends evolving the existing LangGraph pipeline rather than a multi-agent rewrite; no code or structural changes in this entry.
+
 ### [2026-08-23] — Inspected 7 AM Scheduled Research Run Execution Status
 - Investigated non-execution of scheduled research run for 7:00 AM IST.
 - Identified root cause: FastAPI backend (APScheduler runner), frontend dev server, and Docker containers (`scale-finance-postgres`, `scale-finance-chroma`) were offline/stopped.
