@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.checkpointer import get_checkpointer_context
 from app.config import settings
 from app.db import AsyncSessionLocal, get_session
+from app.instruments.identity import to_symbol
 from app.llm.provider import gemini_run_guard
 from app.models import (
     Artifact,
@@ -32,6 +33,12 @@ from app.research.logger import (
     get_new_sse_queue,
     get_run_logger,
     remove_sse_queue,
+)
+from app.research.scoring import (
+    TickerTrackRecord,
+    TrackRecordSummary,
+    build_summary,
+    build_ticker_record,
 )
 from app.watchlist.service import get_watchlist
 
@@ -517,6 +524,25 @@ async def get_all_recommendations(
             recs.append(rec_data)
             
     return {"recommendations": recs}
+
+
+@router.get("/track-record", response_model=TrackRecordSummary)
+async def get_track_record(session: AsyncSession = Depends(get_session)) -> TrackRecordSummary:
+    """How past research verdicts did against the Nifty 50 at 1, 3 and 6 months."""
+    return await build_summary(session)
+
+
+@router.get("/track-record/{ticker}", response_model=TickerTrackRecord)
+async def get_ticker_track_record(ticker: str, session: AsyncSession = Depends(get_session)) -> TickerTrackRecord:
+    """Every logged verdict on one ticker, each scored at the horizons that have elapsed."""
+    try:
+        symbol = to_symbol(ticker)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    record = await build_ticker_record(session, symbol)
+    if record is None:
+        raise HTTPException(status_code=404, detail=f"No logged verdicts for {symbol}")
+    return record
 
 
 @router.get("/artifact/{run_id}/{artifact_type}")

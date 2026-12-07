@@ -28,6 +28,8 @@ export const keys = {
   runs: ["research", "runs"] as const,
   runStatus: (id: string) => ["research", "status", id] as const,
   schedules: ["research", "schedules"] as const,
+  trackRecord: ["research", "track-record"] as const,
+  tickerTrackRecord: (ticker: string) => ["research", "track-record", ticker] as const,
   stockSearch: (q: string) => ["search", q] as const,
 };
 
@@ -130,6 +132,22 @@ export const useSchedules = () =>
     queryKey: keys.schedules,
     queryFn: async () =>
       (await callAs<{ schedules: ResearchSchedule[] }>(api.GET("/api/v1/research/schedules"))).schedules,
+  });
+
+export const useTrackRecord = () =>
+  useQuery({
+    queryKey: keys.trackRecord,
+    queryFn: () => call(api.GET("/api/v1/research/track-record")),
+    staleTime: 10 * 60_000,
+  });
+
+export const useTickerTrackRecord = (ticker: string | null) =>
+  useQuery({
+    queryKey: keys.tickerTrackRecord(ticker ?? ""),
+    queryFn: () =>
+      call(api.GET("/api/v1/research/track-record/{ticker}", { params: { path: { ticker: ticker! } } })),
+    enabled: !!ticker,
+    staleTime: 10 * 60_000,
   });
 
 export const useStockSearch = (q: string) =>

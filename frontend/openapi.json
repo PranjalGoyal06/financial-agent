@@ -1475,6 +1475,71 @@
     }
    }
   },
+  "/api/v1/research/track-record": {
+   "get": {
+    "tags": [
+     "Research"
+    ],
+    "summary": "Get Track Record",
+    "description": "How past research verdicts did against the Nifty 50 at 1, 3 and 6 months.",
+    "operationId": "get_track_record_api_v1_research_track_record_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrackRecordSummary"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/research/track-record/{ticker}": {
+   "get": {
+    "tags": [
+     "Research"
+    ],
+    "summary": "Get Ticker Track Record",
+    "description": "Every logged verdict on one ticker, each scored at the horizons that have elapsed.",
+    "operationId": "get_ticker_track_record_api_v1_research_track_record__ticker__get",
+    "parameters": [
+     {
+      "name": "ticker",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Ticker"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TickerTrackRecord"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/research/artifact/{run_id}/{artifact_type}": {
    "get": {
     "tags": [
@@ -2268,6 +2333,51 @@
     ],
     "title": "BriefingResponse"
    },
+   "CalibrationRow": {
+    "properties": {
+     "low": {
+      "type": "integer",
+      "title": "Low"
+     },
+     "high": {
+      "type": "integer",
+      "title": "High"
+     },
+     "months": {
+      "type": "integer",
+      "title": "Months"
+     },
+     "scored": {
+      "type": "integer",
+      "title": "Scored"
+     },
+     "hits": {
+      "type": "integer",
+      "title": "Hits"
+     },
+     "hit_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hit Rate"
+     }
+    },
+    "type": "object",
+    "required": [
+     "low",
+     "high",
+     "months",
+     "scored",
+     "hits",
+     "hit_rate"
+    ],
+    "title": "CalibrationRow"
+   },
    "ChatHealthResponse": {
     "properties": {
      "status": {
@@ -2677,6 +2787,62 @@
     "title": "HistoricalDataResponse",
     "description": "OHLCV series for a ticker.\n\nLayer 1 (Raw fetch) \u2014 adjusted=True always for yfinance; field exists so a\nfuture provider can signal unadjusted closes without changing callers."
    },
+   "HorizonOutcome": {
+    "properties": {
+     "months": {
+      "type": "integer",
+      "title": "Months"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Start Date",
+      "description": "Trading day whose close is the entry price"
+     },
+     "end_date": {
+      "type": "string",
+      "format": "date",
+      "title": "End Date",
+      "description": "Trading day whose close is the exit price"
+     },
+     "stock_return_pct": {
+      "type": "number",
+      "title": "Stock Return Pct"
+     },
+     "benchmark_return_pct": {
+      "type": "number",
+      "title": "Benchmark Return Pct"
+     },
+     "excess_return_pct": {
+      "type": "number",
+      "title": "Excess Return Pct",
+      "description": "Stock return minus benchmark return, in percentage points"
+     },
+     "correct": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Correct",
+      "description": "Whether the call was right; null for verdicts that make no directional claim"
+     }
+    },
+    "type": "object",
+    "required": [
+     "months",
+     "start_date",
+     "end_date",
+     "stock_return_pct",
+     "benchmark_return_pct",
+     "excess_return_pct",
+     "correct"
+    ],
+    "title": "HorizonOutcome"
+   },
    "MarketQuote": {
     "properties": {
      "ticker": {
@@ -2961,6 +3127,96 @@
     ],
     "title": "RenameRunRequest"
    },
+   "ScoredVerdict": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "ticker": {
+      "type": "string",
+      "title": "Ticker"
+     },
+     "recommendation": {
+      "type": "string",
+      "title": "Recommendation"
+     },
+     "stance": {
+      "type": "string",
+      "enum": [
+       "bullish",
+       "neutral",
+       "bearish",
+       "unscored"
+      ],
+      "title": "Stance"
+     },
+     "confidence_score": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confidence Score"
+     },
+     "recommended_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Recommended On"
+     },
+     "price_at_recommendation": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price At Recommendation",
+      "description": "Quote logged with the verdict (unadjusted, for reference)"
+     },
+     "outcomes": {
+      "items": {
+       "$ref": "#/components/schemas/HorizonOutcome"
+      },
+      "type": "array",
+      "title": "Outcomes"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note",
+      "description": "Why some horizons could not be scored"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "run_id",
+     "ticker",
+     "recommendation",
+     "stance",
+     "confidence_score",
+     "recommended_on",
+     "price_at_recommendation",
+     "outcomes"
+    ],
+    "title": "ScoredVerdict"
+   },
    "ServiceStatus": {
     "properties": {
      "ok": {
@@ -3070,6 +3326,140 @@
     ],
     "title": "StockResponse"
    },
+   "TickerRecordSummary": {
+    "properties": {
+     "ticker": {
+      "type": "string",
+      "title": "Ticker"
+     },
+     "verdicts": {
+      "type": "integer",
+      "title": "Verdicts"
+     },
+     "latest_recommendation": {
+      "type": "string",
+      "title": "Latest Recommendation"
+     },
+     "latest_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Latest On"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ticker",
+     "verdicts",
+     "latest_recommendation",
+     "latest_on"
+    ],
+    "title": "TickerRecordSummary"
+   },
+   "TickerTrackRecord": {
+    "properties": {
+     "ticker": {
+      "type": "string",
+      "title": "Ticker"
+     },
+     "as_of": {
+      "type": "string",
+      "format": "date",
+      "title": "As Of"
+     },
+     "benchmark": {
+      "type": "string",
+      "title": "Benchmark"
+     },
+     "verdicts": {
+      "items": {
+       "$ref": "#/components/schemas/ScoredVerdict"
+      },
+      "type": "array",
+      "title": "Verdicts"
+     },
+     "by_verdict": {
+      "items": {
+       "$ref": "#/components/schemas/VerdictHorizonStats"
+      },
+      "type": "array",
+      "title": "By Verdict"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ticker",
+     "as_of",
+     "benchmark",
+     "verdicts",
+     "by_verdict"
+    ],
+    "title": "TickerTrackRecord"
+   },
+   "TrackRecordSummary": {
+    "properties": {
+     "as_of": {
+      "type": "string",
+      "format": "date",
+      "title": "As Of"
+     },
+     "benchmark": {
+      "type": "string",
+      "title": "Benchmark"
+     },
+     "horizons": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "title": "Horizons"
+     },
+     "total_verdicts": {
+      "type": "integer",
+      "title": "Total Verdicts"
+     },
+     "by_verdict": {
+      "items": {
+       "$ref": "#/components/schemas/VerdictHorizonStats"
+      },
+      "type": "array",
+      "title": "By Verdict"
+     },
+     "overall": {
+      "items": {
+       "$ref": "#/components/schemas/VerdictHorizonStats"
+      },
+      "type": "array",
+      "title": "Overall",
+      "description": "All directional calls together, one row per horizon"
+     },
+     "calibration": {
+      "items": {
+       "$ref": "#/components/schemas/CalibrationRow"
+      },
+      "type": "array",
+      "title": "Calibration"
+     },
+     "tickers": {
+      "items": {
+       "$ref": "#/components/schemas/TickerRecordSummary"
+      },
+      "type": "array",
+      "title": "Tickers"
+     }
+    },
+    "type": "object",
+    "required": [
+     "as_of",
+     "benchmark",
+     "horizons",
+     "total_verdicts",
+     "by_verdict",
+     "overall",
+     "calibration",
+     "tickers"
+    ],
+    "title": "TrackRecordSummary"
+   },
    "ValidationError": {
     "properties": {
      "loc": {
@@ -3109,6 +3499,72 @@
      "type"
     ],
     "title": "ValidationError"
+   },
+   "VerdictHorizonStats": {
+    "properties": {
+     "recommendation": {
+      "type": "string",
+      "title": "Recommendation"
+     },
+     "months": {
+      "type": "integer",
+      "title": "Months"
+     },
+     "scored": {
+      "type": "integer",
+      "title": "Scored",
+      "description": "Verdicts with an outcome at this horizon"
+     },
+     "hits": {
+      "type": "integer",
+      "title": "Hits"
+     },
+     "hit_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hit Rate",
+      "description": "hits / scored, 0-1; null when nothing is judged right or wrong"
+     },
+     "mean_return_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mean Return Pct"
+     },
+     "mean_excess_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mean Excess Pct"
+     }
+    },
+    "type": "object",
+    "required": [
+     "recommendation",
+     "months",
+     "scored",
+     "hits",
+     "hit_rate",
+     "mean_return_pct",
+     "mean_excess_pct"
+    ],
+    "title": "VerdictHorizonStats"
    },
    "VixMetric": {
     "properties": {

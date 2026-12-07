@@ -6,6 +6,7 @@ import {
   Menu,
   NavLink,
   ScrollArea,
+  SegmentedControl,
   Select,
   Stack,
   Text,
@@ -26,6 +27,7 @@ import { RUN_COLOR } from "../../lib/research";
 import { RunView } from "./RunView";
 import { ScheduleModal } from "./ScheduleModal";
 import { SchedulesModal } from "./SchedulesModal";
+import { TrackRecord } from "./TrackRecord";
 
 export default function ResearchPage() {
   const { runId } = useParams();
@@ -37,6 +39,7 @@ export default function ResearchPage() {
   const [picked, setWatchlistId] = useState<string | null>(null);
   const [scheduleOpen, schedule] = useDisclosure(false);
   const [listOpen, list] = useDisclosure(false);
+  const [view, setView] = useState<"run" | "track-record">("run");
 
   // Default to the portfolio watchlist.
   const fallback = watchlists.data?.find((w) => w.type === "portfolio") ?? watchlists.data?.[0];
@@ -98,7 +101,10 @@ export default function ResearchPage() {
                   <Group key={r.id} gap={0} wrap="nowrap">
                     <NavLink
                       active={r.id === runId}
-                      onClick={() => navigate(`/research/${r.id}`)}
+                      onClick={() => {
+                        setView("run");
+                        navigate(`/research/${r.id}`);
+                      }}
                       label={
                         <Text size="sm" truncate>
                           {r.title || `Run ${r.id.slice(-6)}`}
@@ -177,7 +183,19 @@ export default function ResearchPage() {
               </Button>
             </Group>
           </Group>
-          {runId ? (
+          <SegmentedControl
+            size="xs"
+            w="fit-content"
+            value={view}
+            onChange={(v) => setView(v as typeof view)}
+            data={[
+              { value: "run", label: "Run" },
+              { value: "track-record", label: "Track record" },
+            ]}
+          />
+          {view === "track-record" ? (
+            <TrackRecord />
+          ) : runId ? (
             <RunView key={runId} runId={runId} />
           ) : (
             <Text c="dimmed">Start a run to research your portfolio or a watchlist.</Text>
