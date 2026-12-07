@@ -57,10 +57,23 @@ async def _existing_tables() -> set[str]:
     return set(names)
 
 
+async def _ensure_default_user() -> None:
+    """A fresh database has no rows; the single local user must exist for chat."""
+    from sqlalchemy.dialects.postgresql import insert
+
+    from app.models import UserModel
+
+    async with AsyncSessionLocal() as session, session.begin():
+        await session.execute(
+            insert(UserModel).values(id=settings.default_user_id).on_conflict_do_nothing()
+        )
+
+
 async def init_db() -> None:
     from app.checkpointer import get_checkpointer_context
 
     await asyncio.to_thread(_run_migrations, settings.database_url)
+    await _ensure_default_user()
 
     async with get_checkpointer_context() as checkpointer:
         await checkpointer.setup()
