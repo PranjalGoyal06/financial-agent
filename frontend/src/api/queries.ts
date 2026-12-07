@@ -1,17 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api, call, callAs } from "./client";
-import type {
-  Artifact,
-  PortfolioResponse,
-  QuoteMap,
-  ResearchRun,
-  ResearchSchedule,
-  RunStatusResponse,
-  StockMatch,
-  ValuedPortfolio,
-  Watchlist,
-} from "./types";
+import { api, call } from "./client";
+import type { UploadError, UploadResult } from "./types";
 
 export const keys = {
   health: ["health"] as const,
@@ -58,19 +48,19 @@ export const useChatSession = (id: string | undefined) =>
 export const usePortfolio = () =>
   useQuery({
     queryKey: keys.portfolio,
-    queryFn: () => callAs<PortfolioResponse>(api.GET("/api/v1/portfolio")),
+    queryFn: () => call(api.GET("/api/v1/portfolio")),
   });
 
 export const useValuedPortfolio = () =>
   useQuery({
     queryKey: keys.valued,
-    queryFn: () => callAs<ValuedPortfolio>(api.GET("/api/v1/portfolio/valued")),
+    queryFn: () => call(api.GET("/api/v1/portfolio/valued")),
   });
 
 export const useQuotes = (enabled = true) =>
   useQuery({
     queryKey: keys.quotes,
-    queryFn: () => callAs<QuoteMap>(api.GET("/api/v1/portfolio/quotes")),
+    queryFn: () => call(api.GET("/api/v1/portfolio/quotes")),
     enabled,
     staleTime: 60_000,
   });
@@ -78,8 +68,7 @@ export const useQuotes = (enabled = true) =>
 export const useWatchlists = () =>
   useQuery({
     queryKey: keys.watchlists,
-    queryFn: async () =>
-      (await callAs<{ watchlists: Watchlist[] }>(api.GET("/api/v1/watchlists"))).watchlists,
+    queryFn: async () => (await call(api.GET("/api/v1/watchlists"))).watchlists,
   });
 
 export const useWatchlistItems = (id: string | null) =>
@@ -87,7 +76,7 @@ export const useWatchlistItems = (id: string | null) =>
     queryKey: keys.watchlistItems(id ?? ""),
     queryFn: async () =>
       (
-        await callAs<{ tickers: string[] }>(
+        await call(
           api.GET("/api/v1/watchlists/{watchlist_id}/items", { params: { path: { watchlist_id: id! } } }),
         )
       ).tickers,
@@ -104,13 +93,13 @@ export const useBriefing = () =>
 export const useArtifacts = () =>
   useQuery({
     queryKey: keys.artifacts,
-    queryFn: async () => (await callAs<{ artifacts: Artifact[] }>(api.GET("/api/v1/artifacts"))).artifacts,
+    queryFn: async () => (await call(api.GET("/api/v1/artifacts"))).artifacts,
   });
 
 export const useResearchRuns = () =>
   useQuery({
     queryKey: keys.runs,
-    queryFn: async () => (await callAs<{ runs: ResearchRun[] }>(api.GET("/api/v1/research/runs"))).runs,
+    queryFn: async () => (await call(api.GET("/api/v1/research/runs"))).runs,
     // Keep the list fresh while anything is running.
     refetchInterval: (q) => (q.state.data?.some((r) => r.status === "running") ? 15_000 : false),
   });
@@ -118,24 +107,20 @@ export const useResearchRuns = () =>
 export const useRunStatus = (id: string | undefined) =>
   useQuery({
     queryKey: keys.runStatus(id ?? ""),
-    queryFn: () =>
-      callAs<RunStatusResponse>(
-        api.GET("/api/v1/research/status/{run_id}", { params: { path: { run_id: id! } } }),
-      ),
+    queryFn: () => call(api.GET("/api/v1/research/status/{run_id}", { params: { path: { run_id: id! } } })),
     enabled: !!id,
   });
 
 export const useSchedules = () =>
   useQuery({
     queryKey: keys.schedules,
-    queryFn: async () =>
-      (await callAs<{ schedules: ResearchSchedule[] }>(api.GET("/api/v1/research/schedules"))).schedules,
+    queryFn: async () => (await call(api.GET("/api/v1/research/schedules"))).schedules,
   });
 
 export const useStockSearch = (q: string) =>
   useQuery({
     queryKey: keys.stockSearch(q),
-    queryFn: () => callAs<StockMatch[]>(api.GET("/api/v1/search/stocks", { params: { query: { q } } })),
+    queryFn: () => call(api.GET("/api/v1/search/stocks", { params: { query: { q } } })),
     enabled: q.trim().length > 0,
     staleTime: 5 * 60_000,
   });
@@ -184,12 +169,12 @@ export function useUploadTradebook() {
       if (!response.ok) {
         const detail = payload?.detail ?? payload;
         const err = new Error(detail?.message ?? `Upload failed (${response.status})`) as Error & {
-          rows?: { row: number; field: string; message: string }[];
+          rows?: UploadError[];
         };
         err.rows = detail?.errors ?? [];
         throw err;
       }
-      return payload as { imported_count: number; warnings?: string[] };
+      return payload as UploadResult;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.portfolio }),
   });
@@ -200,7 +185,7 @@ export function useWatchlistMutations() {
   const refresh = () => qc.invalidateQueries({ queryKey: keys.watchlists });
   return {
     create: useMutation({
-      mutationFn: (name: string) => callAs<Watchlist>(api.POST("/api/v1/watchlists", { body: { name } })),
+      mutationFn: (name: string) => call(api.POST("/api/v1/watchlists", { body: { name } })),
       onSuccess: refresh,
     }),
     rename: useMutation({
@@ -283,7 +268,7 @@ export function useResearchMutations() {
   return {
     trigger: useMutation({
       mutationFn: (watchlistId: string | null) =>
-        callAs<{ run_id: string }>(
+        call(
           api.POST("/api/v1/research/trigger", {
             params: { query: { watchlist_id: watchlistId ?? undefined } },
           }),
@@ -337,7 +322,7 @@ export async function fetchResearchArtifact(
   type: "macro" | "sector" | "ticker" | "portfolio",
   target?: string,
 ) {
-  return callAs<{ content_markdown?: string; evidence_pack?: unknown[]; title?: string }>(
+  return call(
     api.GET("/api/v1/research/artifact/{run_id}/{artifact_type}", {
       params: { path: { run_id: runId, artifact_type: type }, query: { target: target ?? null } },
     }),

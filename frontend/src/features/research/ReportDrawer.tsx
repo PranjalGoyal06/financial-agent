@@ -44,8 +44,8 @@ export function ReportDrawer({
     retry: false,
   });
   const evidence = evidenceRows(data?.evidence_pack);
-  const rec = (data as { recommendation?: string } | undefined)?.recommendation;
-  const conf = confidencePercent((data as { confidence_score?: number } | undefined)?.confidence_score);
+  const rec = data?.recommendation;
+  const conf = confidencePercent(data?.confidence_score);
 
   return (
     <Drawer
@@ -69,7 +69,7 @@ export function ReportDrawer({
               {conf !== null && <Badge variant="outline">{conf}% confidence</Badge>}
             </Group>
           )}
-          <Markdown content={data.content_markdown ?? ""} />
+          <Markdown content={data.content_markdown} />
           {evidence.length > 0 && (
             <Accordion variant="contained">
               <Accordion.Item value="evidence">
