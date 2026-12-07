@@ -1,3 +1,10 @@
+### [2026-12-07] — Research honesty fixes
+- Evidence packs hold only fetched or computed items: drift reports reach the portfolio prompt as non-citable context, macro items keep their own ids, and `EvidenceItem.source` no longer allows a model-written source (`evidence/schemas.py`, `nodes/synthesis.py`).
+- Target price removed from `TickerSynthesis`/`CioDelta` and the CIO prompt; `recommendation_log.target_price` is written null until a deterministic valuation tool exists.
+- Discovery grades a candidate only against its own fetched news and only when the grade cites it; others stay ungraded (`nodes/discovery.py`).
+- Ticker artifacts store bear case, kill-the-company, risks and rationale as `metadata_json.thesis` and open the report with them; briefing and the chat recommendation tool read the stored bear case.
+- Not done here: streaming/cancelling worker-started runs needs run control in the database (architecture roadmap step 2).
+
 ### [2026-08-23] — Inspected 7 AM Scheduled Research Run Execution Status
 - Investigated non-execution of scheduled research run for 7:00 AM IST.
 - Identified root cause: FastAPI backend (APScheduler runner), frontend dev server, and Docker containers (`scale-finance-postgres`, `scale-finance-chroma`) were offline/stopped.
