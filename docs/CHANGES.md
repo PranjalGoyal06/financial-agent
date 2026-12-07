@@ -1,3 +1,8 @@
+### [2026-12-07] — Added a Docker stack for running PAISA always-on on a home server
+- Added `backend/Dockerfile` (uv, non-root, one image for api/worker/migrate), `frontend/Dockerfile` + `nginx.conf` (static build, `/api` proxy with SSE-friendly settings), `.dockerignore` files, and `deploy/compose.homelab.yml` + `deploy/README.md`.
+- Worker writes a heartbeat file when `WORKER_HEARTBEAT_FILE` is set, so its container has a healthcheck; `init_db()` now creates the default local user, so chat works on a fresh database.
+- CI builds both images (no push). Laptop workflow and the root `docker-compose.yml` are unchanged.
+
 ### [2026-08-23] — Inspected 7 AM Scheduled Research Run Execution Status
 - Investigated non-execution of scheduled research run for 7:00 AM IST.
 - Identified root cause: FastAPI backend (APScheduler runner), frontend dev server, and Docker containers (`scale-finance-postgres`, `scale-finance-chroma`) were offline/stopped.

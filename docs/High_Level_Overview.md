@@ -38,7 +38,9 @@ dev/
 │   │   ├── research/           # Deep research pipeline (graph, nodes, prompts, store)
 │   │   ├── briefing/           # Morning briefing service + router
 │   │   └── watchlist/          # Watchlist service (union of holdings + watched)
-│   └── tests/                  # pytest suite
+│   ├── tests/                  # pytest suite
+│   └── Dockerfile              # Backend image (api, worker, migrate)
+├── deploy/                     # Always-on home-server stack (compose.homelab.yml, README)
 ├── frontend/
 │   ├── src/
 │   │   ├── main.tsx            # React entry point
@@ -53,6 +55,8 @@ dev/
 │   │   ├── styles.css          # Core app styles
 │   │   └── figma-styles.css    # Figma-exported design tokens
 │   ├── vite.config.ts          # Dev server + API proxy
+│   ├── Dockerfile              # Static build served by nginx
+│   ├── nginx.conf              # Serves the SPA, proxies /api to the backend
 │   └── package.json
 ├── docs/                       # Project documentation
 ├── sample_imports/             # Sample CSV tradebooks for testing
@@ -72,6 +76,17 @@ dev/
 | **postgres** | `postgres:16-alpine`     | `5432:5432` | Primary data store            |
 | **chroma**   | `chromadb/chroma:0.5.23` | `8001:8000` | Vector store for research RAG |
 
+These back the laptop workflow. The always-on home-server stack lives in
+[deploy/compose.homelab.yml](file:///Users/pranjal/Projects/financial-agent/dev/deploy/compose.homelab.yml)
+(project `paisa`): **postgres**, **chroma**, a one-shot **migrate**
+(`alembic upgrade head`), **api** (uvicorn, `SCHEDULER_IN_WEB=false`),
+**worker** (`python -m app.worker`, heartbeat-file healthcheck) and **web**
+(nginx serving the built frontend and proxying `/api` to the api, so the app is
+one origin). Only the web port is published. api, worker and migrate share one
+backend image ([backend/Dockerfile](file:///Users/pranjal/Projects/financial-agent/dev/backend/Dockerfile)).
+Deploy, backup and remote-access steps are in
+[deploy/README.md](file:///Users/pranjal/Projects/financial-agent/dev/deploy/README.md).
+
 ### 2.2 Environment Variables ([config.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/config.py))
 
 | Variable          | Default                                           | Purpose                             |
@@ -90,6 +105,8 @@ dev/
 | `TAVILY_API_KEY`  | —                                                 | Tavily web search API key           |
 | `CHROMA_HOST`     | `localhost`                                        | ChromaDB host                       |
 | `CHROMA_PORT`     | `8001`                                             | ChromaDB port                       |
+| `SCHEDULER_IN_WEB` | `false`                                           | Run schedules inside uvicorn instead of the worker |
+| `WORKER_HEARTBEAT_FILE` | —                                            | File the worker touches every 30s (container healthcheck) |
 | `cors_origins`    | `localhost:5173`, `127.0.0.1:5173`                 | Allowed CORS origins                |
 
 ---
@@ -98,7 +115,7 @@ dev/
 
 ### 3.1 FastAPI Application ([main.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/main.py))
 
-**Lifespan:** On startup calls `init_db()` to create all tables.
+**Lifespan:** On startup calls `init_db()`, which runs Alembic migrations, sets up the LangGraph checkpointer tables and makes sure the default local user exists.
 
 **API Endpoints:**
 
