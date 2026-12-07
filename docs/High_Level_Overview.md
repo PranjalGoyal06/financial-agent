@@ -128,6 +128,8 @@ dev/
 | `GET`    | `/api/research/schedules`         | List active research schedules                        |
 | `GET`    | `/api/research/recommendations`   | Latest ticker recommendations from research           |
 | `GET`    | `/api/research/artifact/{run_id}/{type}` | Fetch a stored research report             |
+| `GET`    | `/api/research/track-record`      | Logged verdicts scored vs Nifty 50 (hit rate, calibration) |
+| `GET`    | `/api/research/track-record/{ticker}` | Every scored verdict on one ticker                |
 | `GET`    | `/api/briefing/`                  | Generate morning briefing                             |
 
 **SSE Chat Protocol** (`POST /api/chat`):
@@ -273,6 +275,8 @@ tickers and sectors) is managed dynamically by checking the `async_execution` st
 - `GET /api/research/logs/{run_id}` — Returns Tier-2 granular JSONL logs (LLM prompts, raw tool calls) straight from disk for terminal debugging.
 - `GET /api/research/recommendations` — Latest ticker recommendations.
 - `GET /api/research/artifact/{run_id}/{type}` — Fetch report & evidence pack.
+- `GET /api/research/track-record` — `TrackRecordSummary`: hit rate and mean excess return per verdict and horizon, a confidence calibration table, and the list of scored tickers.
+- `GET /api/research/track-record/{ticker}` — `TickerTrackRecord`: each logged verdict on one ticker with its 1/3/6-month outcomes.
 
 | File           | Persona                    | Key Requirements                                      |
 | -------------- | -------------------------- | ----------------------------------------------------- |
@@ -295,6 +299,19 @@ items with stable citation IDs (e.g. `[news_a1b2c3d4]`, `[mkt_f1e2d3c4]`).
 
 `POST /api/research/trigger` spawns an async background task. Run status is tracked
 in-memory (`RUN_STATUS` dict) with DB fallback after server restarts.
+
+### 5.7 Track Record ([track_record.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/research/track_record.py), [scoring.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/research/scoring.py))
+
+- **`track_record.py`** — At the end of a run, writes one `recommendation_log`
+  row per ticker verdict (recommendation, confidence, target, quote, date).
+- **`scoring.py`** — Deterministic, LLM-free scorer over `recommendation_log`.
+  Pulls split-adjusted daily history for each ticker and `^NSEI` through
+  `MarketDataService`, computes stock, benchmark and excess return at 1, 3 and
+  6 months (elapsed horizons only), judges each call right or wrong, and
+  aggregates by verdict, horizon and confidence bucket. The scoring rule lives
+  in `docs/DECISIONS.md`. Scores are computed on request, not stored.
+- **Frontend** — `features/research/TrackRecord.tsx`, a "Track record" view on
+  the Research page beside the run view.
 
 ---
 

@@ -1,3 +1,9 @@
+### [2026-12-07] — Recommendation track record scorer
+- Added `backend/app/research/scoring.py`: deterministic scorer over `recommendation_log` (1/3/6-month stock vs Nifty 50 returns, excess, right/wrong, per-verdict and calibration aggregates).
+- Added `GET /api/v1/research/track-record` and `/track-record/{ticker}` with Pydantic response models, and a Track record view on the Research page via the generated client.
+- Started `docs/DECISIONS.md` with the scoring rule (hold band, unscored verdicts, adjusted-series entry price).
+- Why: the logged verdicts were never checked against what the market did; this makes confidence scores and calls accountable and feeds the planned stock page.
+
 ### [2026-08-23] — Inspected 7 AM Scheduled Research Run Execution Status
 - Investigated non-execution of scheduled research run for 7:00 AM IST.
 - Identified root cause: FastAPI backend (APScheduler runner), frontend dev server, and Docker containers (`scale-finance-postgres`, `scale-finance-chroma`) were offline/stopped.
