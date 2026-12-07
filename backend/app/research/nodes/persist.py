@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from app.db import AsyncSessionLocal
 from app.research.logger import get_run_logger
@@ -9,6 +10,32 @@ from app.research.store import save_research_artifact
 from app.research.track_record import fetch_prices, log_recommendations
 
 logger = logging.getLogger(__name__)
+
+# Ends the downside block that opens every stored ticker report.
+DOWNSIDE_END = "\n\n---\n\n"
+
+
+def ticker_thesis(synth: Any) -> dict[str, Any]:
+    """The structured parts of a ticker thesis, stored beside the report."""
+    return {
+        "bear_case": synth.bear_case,
+        "kill_the_company": synth.kill_the_company,
+        "risk_factors": list(synth.risk_factors),
+        "rationale": list(synth.rationale),
+        "source": synth.source,
+        "frontier_judgment_unavailable": synth.frontier_judgment_unavailable,
+    }
+
+
+def ticker_report_markdown(synth: Any) -> str:
+    """The stored ticker report: bear case, failure mode and risks before the analysis."""
+    parts = ["## Bear case", synth.bear_case or "_None stated._", "## What could break the company",
+             synth.kill_the_company or "_None stated._"]
+    if synth.risk_factors:
+        parts += ["## Key risks", "\n".join(f"- {r}" for r in synth.risk_factors)]
+    if synth.rationale:
+        parts += ["## Rationale", "\n".join(f"- {r}" for r in synth.rationale)]
+    return "\n\n".join(parts) + DOWNSIDE_END + synth.analysis_markdown
 
 
 async def persist_node(state: ResearchState) -> dict:
@@ -65,10 +92,11 @@ async def persist_node(state: ResearchState) -> dict:
                         run_id=run_id,
                         artifact_type="ticker",
                         target=ticker,
-                        content_markdown=ticker_data.analysis_markdown,
+                        content_markdown=ticker_report_markdown(ticker_data),
                         evidence_pack_json=pack.model_dump_json(),
                         recommendation=ticker_data.recommendation,
                         confidence_score=ticker_data.confidence_score,
+                        thesis=ticker_thesis(ticker_data),
                     )
                     saved_counts["ticker"] += 1
 

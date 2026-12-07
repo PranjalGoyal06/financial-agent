@@ -24,6 +24,7 @@ from app.briefing.schemas import (
 from app.market_data.service import market_data
 from app.models import Artifact, HoldingModel, PortfolioModel
 from app.portfolio.repository import held_tickers
+from app.research.nodes.persist import DOWNSIDE_END
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +72,26 @@ def _get_market_closed_time() -> tuple[str, str]:
             last_close = last_close - timedelta(days=days_to_subtract)
 
     return "closed", _get_relative_time_string(last_close)
+
+
+def _card_text(content_markdown: str, meta: dict, target: str) -> tuple[str, str]:
+    """Headline and bear-case snippet for a ticker's action card.
+
+    The bear case is read from the stored thesis; reports saved before the
+    thesis was kept as fields fall back to scraping the markdown.
+    """
+    thesis = meta.get("thesis") or {}
+    body = content_markdown.split(DOWNSIDE_END, 1)[-1] if thesis else content_markdown
+    lines = [line.strip() for line in body.split("\n") if line.strip()]
+    headline = lines[0].lstrip("#").strip() if lines else f"Analysis for {target}"
+
+    bear = thesis.get("bear_case") or ""
+    if bear:
+        return headline, bear if len(bear) <= 120 else bear[:120] + "..."
+    for idx, line in enumerate(lines):
+        if "Bear Case" in line or "Risks" in line:
+            return headline, " ".join(lines[idx + 1:idx + 3])[:120] + "..."
+    return headline, ""
 
 
 def _get_vix_tier(value: float) -> str:
@@ -244,17 +265,9 @@ async def get_briefing_data(session: AsyncSession, user_id: str) -> BriefingResp
             if is_high_conf or is_actionable or significant_shift:
                 if (not holdings_tickers) or (target in holdings_tickers) or is_high_conf or is_actionable:
                     try:
-                        lines = [line.strip() for line in a.content_markdown.split('\n') if line.strip()]
-                        # Grab the first line as a headline, strip hashes
-                        headline = lines[0].lstrip('#').strip() if lines else f"Analysis for {target}"
-                        
-                        bear_case_snippet = ""
-                        for idx, line in enumerate(lines):
-                            if "Bear Case" in line or "Risks" in line:
-                                bear_case_snippet = " ".join(lines[idx+1:idx+3])[:120] + "..."
-                                break
+                        headline, bear_case_snippet = _card_text(a.content_markdown, a._meta, target)
                         if not bear_case_snippet:
-                            bear_case_snippet = "No critical bear cases identified."
+                            bear_case_snippet = "Bear case not recorded."
 
                         action_desk_candidates.append(
                             ActionCard(

@@ -118,6 +118,7 @@ async def get_ticker_recommendation(session: AsyncSession, ticker: str) -> dict 
         "ticker": ticker,
         "recommendation": meta.get("recommendation"),
         "confidence_score": meta.get("confidence_score"),
+        "bear_case": (meta.get("thesis") or {}).get("bear_case"),
         "last_updated": artifact.created_at,
         "run_id": artifact.source_ref_id,
     }

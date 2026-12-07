@@ -8,9 +8,9 @@ from app.db import AsyncSessionLocal
 from app.portfolio.service import get_ticker_recommendation
 
 _REC_DESC = (
-    "Retrieve the latest deep research recommendation and analysis summary "
-    "for an Indian equity ticker. Use this to review prior research conclusions, "
-    "and confidence levels. Ticker must end with .NS or .BO."
+    "Retrieve the latest deep research recommendation, confidence and bear case "
+    "for an Indian equity ticker. Use this to review prior research conclusions. "
+    "Ticker must end with .NS or .BO."
 )
 
 

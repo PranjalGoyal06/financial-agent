@@ -8,9 +8,10 @@ from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from app.briefing import service as briefing
 from app.evidence.schemas import EvidenceItem, EvidencePack
-from app.research import citations
-from app.research.nodes import discovery, synthesis
+from app.research import citations, store
+from app.research.nodes import discovery, persist, synthesis
 from app.research.nodes.discovery import CandidateGrading
 from app.research.schemas import (
     CioDelta,
@@ -169,3 +170,80 @@ def test_screener_move_alone_is_not_enough_to_grade(monkeypatch):
 
     assert graded == []
     assert out["discovered_tickers"] == []
+
+
+# ── Downside persisted and surfaced ─────────────────────────────────────────
+
+
+def _thesis(**overrides) -> TickerSynthesis:
+    fields = dict(
+        canonical_ticker="TCS.NS", recommendation="hold", confidence_score=60,
+        rationale=["Deal wins [news_a]."], risk_factors=["Visa costs [news_b]."],
+        bear_case="Pricing pressure compresses margins [news_b].",
+        kill_the_company="Loss of top client [news_c].",
+        analysis_markdown="## TCS steady\n\nBody [news_a].",
+    )
+    return TickerSynthesis(**{**fields, **overrides})
+
+
+def test_ticker_report_puts_the_downside_before_the_analysis():
+    md = persist.ticker_report_markdown(_thesis())
+    assert md.index("Pricing pressure") < md.index("Loss of top client") < md.index("Visa costs") < md.index("TCS steady")
+
+
+def test_persist_stores_bear_case_and_risks_as_fields(monkeypatch):
+    saved = AsyncMock()
+
+    class _Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        def begin(self):
+            return self
+
+    monkeypatch.setattr(persist, "AsyncSessionLocal", _Session)
+    monkeypatch.setattr(persist, "save_research_artifact", saved)
+    monkeypatch.setattr(persist, "fetch_prices", AsyncMock(return_value={}))
+    monkeypatch.setattr(persist, "log_recommendations", AsyncMock(return_value=1))
+    monkeypatch.setattr(persist, "get_run_logger", lambda _: MagicMock())
+    pack = EvidencePack(pack_id="p", target="TCS.NS", created_at=NOW, items=[])
+
+    asyncio.run(persist.persist_node({
+        "run_id": "run_test", "ticker_synthesis": {"TCS.NS": _thesis()}, "ticker_evidence": {"TCS.NS": pack},
+    }))
+
+    kwargs = saved.await_args.kwargs
+    assert kwargs["thesis"]["bear_case"] == "Pricing pressure compresses margins [news_b]."
+    assert kwargs["thesis"]["kill_the_company"] == "Loss of top client [news_c]."
+    assert kwargs["thesis"]["risk_factors"] == ["Visa costs [news_b]."]
+    assert kwargs["content_markdown"].startswith("## Bear case")
+
+
+def test_save_research_artifact_keeps_the_thesis_out_of_flat_metadata(monkeypatch):
+    saved = AsyncMock()
+    monkeypatch.setattr(store, "save_artifact", saved)
+    monkeypatch.setattr("app.instruments.resolver.ensure_instrument", AsyncMock())
+    thesis = persist.ticker_thesis(_thesis())
+
+    asyncio.run(store.save_research_artifact(
+        MagicMock(), run_id="run_x", artifact_type="ticker", target="TCS.NS",
+        content_markdown="x", evidence_pack_json="{}", thesis=thesis,
+    ))
+
+    assert saved.await_args.kwargs["metadata_json"]["thesis"] == thesis
+
+
+def test_action_card_reads_the_stored_bear_case():
+    synth = _thesis()
+    meta = {"thesis": persist.ticker_thesis(synth)}
+    headline, bear = briefing._card_text(persist.ticker_report_markdown(synth), meta, "TCS.NS")
+    assert headline == "TCS steady"
+    assert bear == synth.bear_case
+
+
+def test_kill_the_company_citations_are_checked():
+    text = synthesis._ticker_cited_text(_thesis(kill_the_company="Fraud [news_invented]."))
+    assert "news_invented" in text

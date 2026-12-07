@@ -448,4 +448,4 @@ def _overview_cited_text(res: Any) -> str:
 
 
 def _ticker_cited_text(res: Any) -> str:
-    return " ".join([res.analysis_markdown, *res.rationale, *res.risk_factors, res.bear_case])
+    return " ".join([res.analysis_markdown, *res.rationale, *res.risk_factors, res.bear_case, res.kill_the_company])
