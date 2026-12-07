@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     # Run scheduled research inside the web process (single-process dev). Default:
     # the separate worker (`python -m app.worker`) runs schedules.
     scheduler_in_web: bool = Field(default=False, validation_alias="SCHEDULER_IN_WEB")
+    # File the worker touches every 30s while its scheduler is alive, for container
+    # healthchecks. Empty disables it.
+    worker_heartbeat_file: str = Field(default="", validation_alias="WORKER_HEARTBEAT_FILE")
     # Per-run research budget: LLM calls and wall-clock minutes.
     research_max_llm_calls: int = Field(default=150, validation_alias="RESEARCH_MAX_LLM_CALLS")
     research_max_minutes: float = Field(default=45.0, validation_alias="RESEARCH_MAX_MINUTES")

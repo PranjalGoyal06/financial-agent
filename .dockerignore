@@ -1,0 +1,12 @@
+# Build context for backend/Dockerfile: allow only what the image needs.
+*
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!sample_imports
+!backend/app
+!backend/migrations
+**/__pycache__
+**/*.py[cod]
+**/.env
+**/.env.*

@@ -1,0 +1,7 @@
+# Optional: publish the homelab Postgres so a laptop can use it.
+#   docker compose -f deploy/compose.homelab.yml -f deploy/compose.expose-db.yml up -d
+# Binds to POSTGRES_BIND (set it to the server's Tailscale IP), never the internet.
+services:
+  postgres:
+    ports:
+      - "${POSTGRES_BIND:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
