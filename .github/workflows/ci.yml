@@ -47,3 +47,10 @@ jobs:
       - run: npm test
       - run: npm run check:api
       - run: npm run build
+
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f backend/Dockerfile -t paisa-backend:ci .
+      - run: docker build -t paisa-web:ci frontend
