@@ -91,7 +91,7 @@ Paths below are relative to the repository root.
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | — / `gemini-3.5-flash-lite`          | Google Gemini key and default model                      |
 | `OLLAMA_BASE_URL` / `OLLAMA_MODEL` | `http://localhost:11434` / `gemma4:e4b` | Local Ollama                                       |
 | `OLLAMA_CLOUD_BASE_URL` / `OLLAMA_CLOUD_MODEL` / `OLLAMA_CLOUD_API_KEY` | — | Remote Ollama Cloud                              |
-| `LLM_ROUTE_CHAT`, `LLM_ROUTE_COMMANDS`, `LLM_ROUTE_RESEARCH_LIGHT`, `LLM_ROUTE_RESEARCH_ANALYSIS`, `LLM_ROUTE_RESEARCH_CIO` | e.g. `groq,gemini` | Ordered provider[:model] fallbacks per role |
+| `LLM_ROUTE_CHAT`, `LLM_ROUTE_TITLE`, `LLM_ROUTE_COMMANDS`, `LLM_ROUTE_RESEARCH_LIGHT`, `LLM_ROUTE_RESEARCH_ANALYSIS`, `LLM_ROUTE_RESEARCH_CIO` | e.g. `groq,gemini` | Ordered provider[:model] fallbacks per role (`TITLE` empty = the chat route) |
 | `LLM_MODELS_<PROVIDER>`      | —                                         | Extra models offered in the Settings model picker        |
 | `GEMINI_RESEARCH_MIN_INTERVAL_S` | `6.0`                                 | Pacing between Gemini calls inside a research run        |
 | `SCHEDULER_IN_WEB`           | `false`                                   | Run the schedule poller inside uvicorn instead of the worker |
@@ -179,7 +179,7 @@ token generation, and the partial reply is still saved to the session.
 | **ResearchRunEventModel** | `research_run_events` | `run_id` FK, `node`, `target`, `event_type`, `level`, `summary`, `payload_json`, `created_at` |
 | **RecommendationLogModel** | `recommendation_log` | `run_id`, `ticker`, `recommendation`, `confidence_score`, `target_price`, `price_at_recommendation`, `recommended_on` |
 | **ResearchScheduleModel** | `research_schedules` | `user_id`, `cron_expression`, `watchlist_id` FK, `is_active`, `next_run_at` |
-| **ChatSessionModel**   | `chat_sessions`      | `user_id`, `title`, timestamps                                             |
+| **ChatSessionModel**   | `chat_sessions`      | `user_id`, `title`, `title_source` (`default`, `auto`, `user`), `pinned`, `archived`, timestamps (`updated_at` = last turn) |
 | **ChatMessageModel**   | `chat_messages`      | `session_id` FK, `role`, `content`, `thinking`, `blocks_json`, `tool_calls` |
 
 ---
@@ -194,13 +194,16 @@ A chat turn is handled by [chat/service.py](../backend/app/chat/service.py), whi
 - `/create-artifact` → [create_artifact/graph.py](../backend/app/create_artifact/graph.py)
 - `/recommend` → [recommend/graph.py](../backend/app/recommend/graph.py)
 
-Anything else goes to the free-form `paisa_agent` built in [chat/agent.py](../backend/app/chat/agent.py) (`create_react_agent` with a `SequentialToolNode`). Command graphs emit their result as a card envelope that the frontend renders.
+Anything else goes to the free-form `paisa_agent` built in [chat/agent.py](../backend/app/chat/agent.py) (`create_react_agent` with a `SequentialToolNode`). Command graphs emit their result as a card envelope that the frontend renders. `/research` is handled in the frontend: it calls `POST /research/trigger` for the mentioned watchlist (or the portfolio) and links to the run.
+
+### Session Management
+[chat/router.py](../backend/app/chat/router.py) lists sessions (pinned first, then by last activity) with `q` (ILIKE over titles and message text) and `archived` filters; `PATCH /chat/sessions/{id}` partially updates `title`, `pinned` and `archived`. After the first reply, [chat/titles.py](../backend/app/chat/titles.py) titles the session with one call on the `title` role ([prompts/chat/title.md](../backend/app/prompts/chat/title.md)), falling back to the message's first six words, and pushes it as a `session_title` SSE event. A renamed session has `title_source = "user"` and is never retitled.
 
 ### Context Management
 `chat_messages` is the only conversation store. Each turn loads the session's recent user and assistant messages from it, so free-form chat and slash commands share one memory and the session view shows exactly what the agent saw. The agent trims history to `HISTORY_TOKEN_BUDGET` (8000 tokens) with `trim_messages` before each model call. No chat checkpointer is used.
 
 ### System Prompt
-The system prompt lives in [prompts/chat/system.md](../backend/app/prompts/chat/system.md) and is rendered per request with `{portfolio_context}` — the user's current holdings as a markdown table. The agent persona is **PAISA** (Portfolio Advisor and Investment Strategist Agent).
+The system prompt lives in [prompts/chat/system.md](../backend/app/prompts/chat/system.md) and is rendered per request with `{portfolio_context}` — the user's current holdings as a markdown table. The agent persona is **PAISA** (Portfolio Advisor and Investment Strategist Agent). When the request carries `lenses` (`fundamentals`, `technicals`, `valuation`, `risk`, `news`), [prompts/chat/lenses.md](../backend/app/prompts/chat/lenses.md) and one line per lens from [prompts/chat/lens/](../backend/app/prompts/chat/lens/) are appended. Lenses change focus only; the tools are the same.
 
 ### Agent Tools ([chat/tools.py](../backend/app/chat/tools.py))
 
@@ -408,7 +411,7 @@ Pure-Python quantitative finance (no pandas dependency):
 ### 6.11 LLM Provider ([llm/provider.py](../backend/app/llm/provider.py))
 
 - Four providers: Groq, Gemini, Ollama and Ollama Cloud.
-- **Roles** (`chat`, `commands`, `research_light`, `research_analysis`, `research_cio`) each have an ordered route from `LLM_ROUTE_*`; `model_for_role()` / `structured_for_role()` build the first configured model with the rest attached as fallbacks.
+- **Roles** (`chat`, `title`, `commands`, `research_light`, `research_analysis`, `research_cio`) each have an ordered route from `LLM_ROUTE_*` (`title` borrows the chat route when unset); `model_for_role()` / `structured_for_role()` build the first configured model with the rest attached as fallbacks.
 - `get_chat_model(…)` builds one client for an explicit provider/model (the chat model picker).
 - Gemini calls inside a research run are paced and stop after a quota error (`gemini_run_guard`); local Ollama inference is capped at two concurrent calls.
 
@@ -422,11 +425,11 @@ Pure-Python quantitative finance (no pandas dependency):
 - **Build:** Vite (`@vitejs/plugin-react`), Vitest + Testing Library for tests
 - **UI:** Mantine 9 (`@mantine/core`, `hooks`, `modals`, `notifications`), light and dark schemes
 - **Data:** TanStack React Query over an `openapi-fetch` client typed from the generated OpenAPI schema
-- **Key Libraries:** `react-router-dom` (routing), `lucide-react` (icons), `marked` + `dompurify` (sanitized markdown)
+- **Key Libraries:** `react-router-dom` (routing), `lucide-react` (icons), `marked` + `dompurify` (sanitized markdown), TipTap (the chat composer's token editor)
 
 ### 7.2 Vite API Proxy ([vite.config.ts](../frontend/vite.config.ts))
 
-All backend endpoints live under `/api/v1`; Vite proxies `/api` to `http://127.0.0.1:8000`.
+All backend endpoints live under `/api/v1`; Vite proxies `/api` to `http://127.0.0.1:8000` (override with `API_PROXY_TARGET`).
 
 ### 7.3 App Shell Layout ([AppLayout.tsx](../frontend/src/components/AppLayout.tsx))
 
@@ -452,7 +455,7 @@ All backend endpoints live under `/api/v1`; Vite proxies `/api` to `http://127.0
 
 **Main Routes ([router.tsx](../frontend/src/router.tsx)):**
 - **`/home`** — `HomePage`: `Briefing` (climate stats, action desk, news), recent conversations and a composer that starts a new chat.
-- **`/chat` & `/chat/:sessionId`** — `ChatLayout` with a session list; `ChatPage` streams messages, tool calls and command cards.
+- **`/chat` & `/chat/:sessionId`** — `ChatLayout` with `SessionList` (search, Pinned / Today / Yesterday / Previous 7 days / Older groups, archived view, rename, pin, archive, delete; Cmd/Ctrl+K focuses search, Cmd/Ctrl+Shift+O starts a new chat); `ChatPage` streams messages, tool calls and command cards.
 - **`/portfolio`** — `PortfolioPage`: holdings tab (valued holdings, verdicts, tradebook upload) and watchlists tab.
 - **`/research/:runId?`** — `ResearchPage`: run history, trigger and schedules; `RunView` folds the run's event stream into pipeline stages and per-ticker progress; `ReportDrawer` shows a report and its evidence.
 - **`/library`** — `LibraryPage`: saved artifacts grouped by day.
@@ -468,7 +471,8 @@ All backend endpoints live under `/api/v1`; Vite proxies `/api` to `http://127.0
 | **StockSearch**             | [StockSearch.tsx](../frontend/src/components/StockSearch.tsx) | Stock autocomplete that opens a chat about the pick |
 | **Briefing**                | [Briefing.tsx](../frontend/src/features/home/Briefing.tsx) | Morning briefing: climate strip, action desk, news |
 | **HoldingsPanel**           | [HoldingsPanel.tsx](../frontend/src/features/home/HoldingsPanel.tsx) | Holdings with live prices, P&L % and sparklines |
-| **ChatPage / Composer**     | [ChatPage.tsx](../frontend/src/features/chat/ChatPage.tsx), [Composer.tsx](../frontend/src/features/chat/Composer.tsx) | Streaming chat, slash commands, ticker mentions |
+| **ChatPage / Composer**     | [ChatPage.tsx](../frontend/src/features/chat/ChatPage.tsx), [Composer.tsx](../frontend/src/features/chat/Composer.tsx) | Streaming chat; TipTap composer with `/`, `$`, `@` tokens serialized to plain text by [mentions.ts](../frontend/src/features/chat/mentions.ts), lens chips, portfolio-aware placeholder |
+| **SessionList**             | [SessionList.tsx](../frontend/src/features/chat/SessionList.tsx), [sessionGroups.ts](../frontend/src/features/chat/sessionGroups.ts) | Chat sidebar: search, date groups, pin/archive |
 | **useChatStream**           | [useChatStream.ts](../frontend/src/features/chat/useChatStream.ts) | Chat SSE client and message assembly |
 | **HoldingsTab / WatchlistsTab** | [HoldingsTab.tsx](../frontend/src/features/portfolio/HoldingsTab.tsx), [WatchlistsTab.tsx](../frontend/src/features/portfolio/WatchlistsTab.tsx) | Valued holdings with verdicts; watchlist CRUD |
 | **ResearchPage / RunView**  | [ResearchPage.tsx](../frontend/src/features/research/ResearchPage.tsx), [RunView.tsx](../frontend/src/features/research/RunView.tsx) | Run list and live run view |
@@ -516,10 +520,11 @@ User types message
   → chat/service.py loads session history from chat_messages, saves the user message
   → chat/commands.match_command:
       - slash command → command graph → card envelope + text
-      - otherwise     → chat/agent.py ReAct agent with portfolio-injected system prompt
+      - otherwise     → chat/agent.py ReAct agent with portfolio-injected system prompt (+ lens section)
   → SequentialToolNode executes tools one at a time; results fed back to the LLM
   → Tokens, tool calls and results streamed as SSE
   → Assistant message (text, blocks, tool calls) saved to chat_messages
+  → First reply on an untitled session: chat/titles.py titles it, SSE session_title
 ```
 
 ### 8.2 Portfolio Upload Flow
