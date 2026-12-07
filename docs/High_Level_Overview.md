@@ -1,64 +1,73 @@
-# High Level Overview — SCALE Finance Agent (`dev/`)
+# High Level Overview — SCALE Finance Agent
 
 > **PAISA** — Portfolio Advisor and Investment Strategist Agent.
 > A portfolio-aware investment intelligence system with a React chat UI, a
 > FastAPI backend, a LangGraph ReAct agent, and a multi-stage deep research
 > pipeline.
 
-This document covers the `dev/` workspace. The `main/` workspace is a separate
-reference worktree and is not modified during normal development.
+This document describes the tree on `main`. Work happens in sibling git
+worktrees under `~/Projects/financial-agent/`, one per branch cut from
+`origin/main`. The `main/` worktree is a reference checkout and is not edited
+during normal development; the local `dev/` worktree is never pulled into.
+Paths below are relative to the repository root.
 
 ---
 
 ## 1. Repository Layout
 
 ```
-dev/
+.
 ├── backend/
-│   ├── app/                    # FastAPI application package
-│   │   ├── main.py             # App entry point, endpoints, SSE streaming
-│   │   ├── graph.py            # LangGraph ReAct chat agent
-│   │   ├── checkpointer.py     # LangGraph checkpointer (AsyncPostgresSaver) instance
-│   │   ├── config.py           # Pydantic Settings (env vars)
-│   │   ├── db.py               # Async SQLAlchemy engine, session factory
-│   │   ├── models.py           # ORM models (User, Portfolio, Holdings, …)
-│   │   ├── schemas.py          # API request/response Pydantic models
-│   │   ├── portfolio_parser.py # Tradebook CSV parser (Zerodha / Groww / generic)
-│   │   ├── portfolio_service.py# Portfolio CRUD + FIFO lot-matching
-│   │   ├── agents/reactive/    # (reserved — agent logic lives in graph.py)
-│   │   ├── compare/            # /compare slash command subgraph
-│   │   ├── create_artifact/    # /create-artifact slash command subgraph
-│   │   ├── llm/                # LLM provider factory (Groq / Ollama)
-│   │   ├── market_data/        # Quotes, history, resolver, cache, REST router
-│   │   ├── search/             # Tavily web search client, cache, local stock search router
-│   │   ├── portfolio/          # Portfolio query helpers + agent tools
-│   │   ├── quant/              # Quantitative metrics (returns, vol, Sharpe, …)
+│   ├── app/                    # FastAPI application package, one package per feature
+│   │   ├── main.py             # App factory: lifespan (migrations, optional scheduler), CORS, /api/v1 mount
+│   │   ├── api/                # api_router assembly + /health and /models routes
+│   │   ├── config.py           # Pydantic Settings (env vars, model routes, research budget)
+│   │   ├── db.py               # Async SQLAlchemy engine, session factory, init_db (Alembic upgrade)
+│   │   ├── models.py           # ORM models (User, Portfolio, Holdings, Artifacts, Research*, Chat*, …)
+│   │   ├── schemas.py          # Chat, health and model-catalog request/response models
+│   │   ├── checkpointer.py     # AsyncPostgresSaver context for resumable research runs
+│   │   ├── worker.py           # Background worker: runs scheduled research (python -m app.worker)
+│   │   ├── cli.py              # One-off research runs, resume, list schedules (python -m app.cli)
+│   │   ├── portfolio_parser.py # Tradebook CSV parser (header aliases, exchange suffixes)
+│   │   ├── chat/               # Chat router, SSE service, ReAct agent, tools, slash-command registry
+│   │   ├── compare/            # /compare command graph
+│   │   ├── create_artifact/    # /create-artifact command graph
+│   │   ├── recommend/          # /recommend command graph
+│   │   ├── portfolio/          # Router, service, repository, FIFO lot matching, schemas, agent tool
+│   │   ├── watchlist/          # Router, service, schemas, agent tools
+│   │   ├── artifacts/          # Library (artifacts) router and schemas
+│   │   ├── research/           # Deep research graph, nodes, router, scheduler, budget, store, track record
+│   │   ├── briefing/           # Morning briefing router, service, schemas
+│   │   ├── market_data/        # MarketDataService (cache + rate limit), yfinance provider, router, tools
+│   │   ├── instruments/        # Instrument table: symbol identity, resolution, profiles
+│   │   ├── search/             # Tavily client + tool, stock autocomplete router
+│   │   ├── quant/              # Quantitative metrics + compute_metrics_tool
 │   │   ├── ta/                 # Technical analysis (SMA, EMA, RSI)
-│   │   ├── evidence/           # Evidence schemas, citation validation, compliance
-│   │   ├── research/           # Deep research pipeline (graph, nodes, prompts, store)
-│   │   ├── briefing/           # Morning briefing service + router
-│   │   └── watchlist/          # Watchlist service (union of holdings + watched)
-│   └── tests/                  # pytest suite
+│   │   ├── evidence/           # Evidence schemas, citation validation, sufficiency score
+│   │   ├── llm/                # Provider factory and role-based model routing
+│   │   ├── prompts/            # Prompt text as Markdown (chat, commands, create_artifact, research)
+│   │   └── evals/              # Offline eval harness over stored research output
+│   ├── migrations/             # Alembic migrations
+│   ├── scripts/                # Maintenance scripts (seed instruments, stats, …)
+│   └── tests/                  # pytest suite (unit/, market_data/, endpoint tests)
 ├── frontend/
 │   ├── src/
-│   │   ├── main.tsx            # React entry point
-│   │   ├── App.tsx             # App routing shell, sidebar layout, portfolio drawer
-│   │   ├── pages/
-│   │   │   ├── Home.tsx        # Default landing page with briefing and chat entry
-│   │   │   └── ChatPage.tsx    # Dedicated persistent chat experience (`/chat/:id`)
-│   │   ├── components/         # Reusable UI components (e.g., StockSearch.tsx)
-│   │   ├── PortfolioZone.tsx   # Portfolio dashboard tab
-│   │   ├── BriefingZone.tsx    # Morning briefing tab
-│   │   ├── features/research/  # Research orchestration graph viewer
-│   │   ├── styles.css          # Core app styles
-│   │   └── figma-styles.css    # Figma-exported design tokens
+│   │   ├── main.tsx            # React entry point (Mantine, React Query, router)
+│   │   ├── router.tsx          # Route table, lazy-loaded pages
+│   │   ├── theme.ts            # Mantine theme
+│   │   ├── api/                # Generated schema.d.ts, openapi-fetch client, React Query hooks, type aliases
+│   │   ├── components/         # AppLayout shell and shared UI (StockSearch, Sparkline, Stance, …)
+│   │   ├── features/           # home, chat, portfolio, research, library, settings
+│   │   └── lib/                # Pure helpers (SSE parsing, research event folding, formatting)
+│   ├── openapi.json            # Backend OpenAPI snapshot the client is generated from
 │   ├── vite.config.ts          # Dev server + API proxy
 │   └── package.json
-├── docs/                       # Project documentation
+├── docs/                       # Project documentation (finished plans live in docs/archive/)
 ├── sample_imports/             # Sample CSV tradebooks for testing
 ├── docker-compose.yml          # Postgres + ChromaDB containers
-├── pyproject.toml              # Python project metadata + dependencies
-└── .env                        # Local environment variables
+├── alembic.ini                 # Alembic configuration
+├── pyproject.toml              # Python project metadata + dependencies (uv)
+└── .env.example                # Template for local environment variables
 ```
 
 ---
@@ -72,82 +81,87 @@ dev/
 | **postgres** | `postgres:16-alpine`     | `5432:5432` | Primary data store            |
 | **chroma**   | `chromadb/chroma:0.5.23` | `8001:8000` | Vector store for research RAG |
 
-### 2.2 Environment Variables ([config.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/config.py))
+### 2.2 Environment Variables ([config.py](../backend/app/config.py))
 
-| Variable          | Default                                           | Purpose                             |
-| ----------------- | ------------------------------------------------- | ----------------------------------- |
-| `DATABASE_URL`    | `postgresql+asyncpg://…@127.0.0.1:5432/scale_finance` | Async Postgres connection       |
-| `LLM_PROVIDER`    | `groq`                                            | `groq`, `gemini`, `ollama_cloud`, or `ollama` |
-| `GROQ_API_KEY`    | —                                                 | Groq Cloud API key                  |
-| `GROQ_MODEL`      | —                                                 | Groq model override                 |
-| `GEMINI_API_KEY`  | —                                                 | Google Gemini API key               |
-| `GEMINI_MODEL`    | `gemini-2.0-flash`                                | Gemini model name                   |
-| `OLLAMA_BASE_URL` | `http://localhost:11434`                           | Local Ollama endpoint               |
-| `OLLAMA_MODEL`    | `gemma4:e4b`                                      | Ollama model name                   |
-| `OLLAMA_CLOUD_BASE_URL` | —                                           | Remote Ollama Cloud endpoint        |
-| `OLLAMA_CLOUD_MODEL`    | `nemotron`                                  | Ollama Cloud model name             |
-| `OLLAMA_CLOUD_API_KEY`  | —                                           | Remote Ollama Cloud API key         |
-| `TAVILY_API_KEY`  | —                                                 | Tavily web search API key           |
-| `CHROMA_HOST`     | `localhost`                                        | ChromaDB host                       |
-| `CHROMA_PORT`     | `8001`                                             | ChromaDB port                       |
-| `cors_origins`    | `localhost:5173`, `127.0.0.1:5173`                 | Allowed CORS origins                |
+| Variable                     | Default                                   | Purpose                                                  |
+| ---------------------------- | ----------------------------------------- | -------------------------------------------------------- |
+| `DATABASE_URL`               | `postgresql+asyncpg://…@127.0.0.1:5432/scale_finance` | Async Postgres connection                    |
+| `LLM_PROVIDER`               | `groq`                                    | Default chat provider: `groq`, `gemini`, `ollama`, `ollama_cloud` |
+| `GROQ_API_KEY` / `GROQ_MODEL`| —                                         | Groq key and model override                              |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | — / `gemini-3.5-flash-lite`          | Google Gemini key and default model                      |
+| `OLLAMA_BASE_URL` / `OLLAMA_MODEL` | `http://localhost:11434` / `gemma4:e4b` | Local Ollama                                       |
+| `OLLAMA_CLOUD_BASE_URL` / `OLLAMA_CLOUD_MODEL` / `OLLAMA_CLOUD_API_KEY` | — | Remote Ollama Cloud                              |
+| `LLM_ROUTE_CHAT`, `LLM_ROUTE_COMMANDS`, `LLM_ROUTE_RESEARCH_LIGHT`, `LLM_ROUTE_RESEARCH_ANALYSIS`, `LLM_ROUTE_RESEARCH_CIO` | e.g. `groq,gemini` | Ordered provider[:model] fallbacks per role |
+| `LLM_MODELS_<PROVIDER>`      | —                                         | Extra models offered in the Settings model picker        |
+| `GEMINI_RESEARCH_MIN_INTERVAL_S` | `6.0`                                 | Pacing between Gemini calls inside a research run        |
+| `SCHEDULER_IN_WEB`           | `false`                                   | Run the schedule poller inside uvicorn instead of the worker |
+| `RESEARCH_MAX_LLM_CALLS` / `RESEARCH_MAX_MINUTES` | `150` / `45`         | Per-run budget                                           |
+| `RESEARCH_TICKER_CONCURRENCY`| `2`                                       | Tickers researched in parallel                           |
+| `TAVILY_API_KEY`             | —                                         | Tavily web search API key                                |
+| `CHROMA_HOST` / `CHROMA_PORT`| `localhost` / `8001`                      | ChromaDB                                                 |
+| `cors_origins`               | `localhost:5173`, `127.0.0.1:5173`        | Allowed CORS origins                                     |
 
 ---
 
 ## 3. Backend Architecture
 
-### 3.1 FastAPI Application ([main.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/main.py))
+### 3.1 FastAPI Application ([main.py](../backend/app/main.py))
 
-**Lifespan:** On startup calls `init_db()` to create all tables.
+**Lifespan:** On startup `init_db()` runs `alembic upgrade head` and sets up the
+LangGraph checkpointer tables. If `SCHEDULER_IN_WEB=true` it also starts the
+research scheduler; otherwise scheduled runs belong to the worker.
 
-**API Endpoints:**
+**Routing:** Each feature package owns its `router.py` (router → service →
+repository). [api/\_\_init\_\_.py](../backend/app/api/__init__.py) assembles them
+into one `api_router`, mounted at **`/api/v1`**. Every JSON endpoint declares a
+Pydantic `response_model`, so the OpenAPI schema describes every response and
+the frontend client is generated from it (§7.5).
 
-| Method   | Path                          | Purpose                                               |
-| -------- | ----------------------------- | ----------------------------------------------------- |
-| `GET`    | `/api/health`                     | Health check + runtime info                           |
-| `POST`   | `/api/chat`                       | SSE-streamed chat with the ReAct agent                |
-| `GET`    | `/api/chat/sessions`              | List persistent chat sessions                         |
-| `POST`   | `/api/chat/sessions`              | Create a new persistent chat session                  |
-| `GET`    | `/api/chat/sessions/{id}`         | Load historical messages for a chat session           |
-| `GET`    | `/api/portfolio`                  | Raw portfolio holdings for a user                     |
-| `GET`    | `/api/portfolio/quotes`           | Live quotes + sparklines for held tickers             |
-| `GET`    | `/api/portfolio/valued`           | Full valued portfolio with P&L + research recs        |
-| `POST`   | `/api/portfolio/upload`           | Tradebook CSV upload → FIFO lot-matching → save       |
-| `GET`    | `/api/tools/resolve-asset`        | Free-text → NSE/BSE ticker resolution *(market_data)* |
-| `GET`    | `/api/tools/quote`                | Cached stock price snapshot *(market_data)*            |
-| `GET`    | `/api/tools/historical-data`      | Cached OHLCV bars *(market_data)*                      |
-| `GET`    | `/api/search/stocks`          | Local CSV-based stock autocomplete search              |
-| `POST`   | `/api/research/trigger`           | Kick off async deep research run                      |
-| `GET`    | `/api/research/status/{run_id}`   | Poll research run status                              |
-| `GET`    | `/api/research/stream/{run_id}`   | Live SSE stream for a research run with backlog replay|
-| `GET`    | `/api/research/events/{run_id}`   | Poll research run event history (fallback)            |
-| `GET`    | `/api/research/runs`              | Retrieve history of all research runs            ç     |
-| `PATCH`  | `/api/research/runs/{run_id}`     | Rename a historical research run                      |
-| `DELETE` | `/api/research/runs/{run_id}`     | Delete a historical research run                      |
-| `POST`   | `/api/research/schedule`          | Schedule a recurring research run via APScheduler     |
-| `GET`    | `/api/research/schedules`         | List active research schedules                        |
-| `GET`    | `/api/research/recommendations`   | Latest ticker recommendations from research           |
-| `GET`    | `/api/research/artifact/{run_id}/{type}` | Fetch a stored research report             |
-| `GET`    | `/api/briefing/`                  | Generate morning briefing                             |
+**API Endpoints** (all under `/api/v1`):
 
-**SSE Chat Protocol** (`POST /api/chat`):
+| Method   | Path                                   | Purpose                                                |
+| -------- | -------------------------------------- | ------------------------------------------------------ |
+| `GET`    | `/health`                              | Health check + runtime info                            |
+| `GET`    | `/models`                              | Configured providers and models for the model picker   |
+| `POST`   | `/chat`                                | SSE-streamed chat turn (agent or slash command)        |
+| `GET/POST` | `/chat/sessions`                     | List / create chat sessions                            |
+| `GET/PATCH/DELETE` | `/chat/sessions/{id}`        | Load messages / rename / delete a session              |
+| `GET`    | `/portfolio`                           | Holdings for the user                                  |
+| `GET`    | `/portfolio/quotes`                    | Quotes + one-month sparklines for held tickers         |
+| `GET`    | `/portfolio/valued`                    | Holdings with market value, P&L and latest verdicts    |
+| `POST`   | `/portfolio/upload`                    | Tradebook CSV → FIFO lot matching → replace holdings   |
+| `GET/POST` | `/watchlists`                        | List / create watchlists                               |
+| `PATCH/DELETE` | `/watchlists/{id}`               | Rename / delete a custom watchlist                     |
+| `GET/POST` | `/watchlists/{id}/items`             | List / add tickers                                     |
+| `DELETE` | `/watchlists/{id}/items/{ticker}`      | Remove a ticker                                        |
+| `GET/POST` | `/artifacts`                         | Library: list / save artifacts                         |
+| `PATCH/DELETE` | `/artifacts/{id}`                | Rename / delete an artifact                            |
+| `GET`    | `/briefing/`                           | Morning briefing                                       |
+| `GET`    | `/tools/resolve-asset`, `/tools/quote`, `/tools/historical-data` | Market data *(market_data)*  |
+| `GET`    | `/search/stocks`                       | Stock autocomplete from the instruments table          |
+| *various* | `/research/…`                         | Research runs, events, schedules, reports (§5.4)       |
+
+**SSE Chat Protocol** (`POST /api/v1/chat`):
 The chat endpoint returns a `text/event-stream` with these event types:
-- `run_start` — agent invocation begun
+- `run_start` — turn begun (carries `thread_id`)
 - `token` — incremental LLM token
 - `tool_call` — tool invocation with name + args
-- `tool_result` — tool output (status + data)
+- `tool_result` — tool output (status + summary)
 - `error` — error during processing
 - `final` — stream complete
 
-The endpoint accepts the raw FastAPI `Request` object and monitors `await raw_request.is_disconnected()`. If the client aborts the HTTP stream via `AbortController` (or submits a new prompt to auto-interrupt), the backend cleanly halts graph iteration and LLM token generation immediately. Partial generated content is preserved in the frontend message history, and running tool calls transition to an interrupted status.
+The service watches `raw_request.is_disconnected()`. If the client aborts the
+stream (stop button or a new prompt), the backend stops graph iteration and
+token generation, and the partial reply is still saved to the session.
 
 ### 3.2 Database Layer
 
-**Engine & Sessions** ([db.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/db.py)):
+**Engine & Sessions** ([db.py](../backend/app/db.py)):
 - Async SQLAlchemy engine with `NullPool` and `pool_pre_ping`.
 - `AsyncSessionLocal` factory; `get_session()` FastAPI dependency.
+- Schema changes go through Alembic ([migrations/](../backend/migrations/)); `init_db()` upgrades to head.
 
-**ORM Models** ([models.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/models.py)):
+**ORM Models** ([models.py](../backend/app/models.py)):
 
 | Model                  | Table                | Key Columns                                                                 |
 | ---------------------- | -------------------- | --------------------------------------------------------------------------- |
@@ -156,35 +170,39 @@ The endpoint accepts the raw FastAPI `Request` object and monitors `await raw_re
 | **PortfolioImportModel** | `portfolio_imports` | `portfolio_id` FK, `source_filename`, `status`, `imported_count`, `rejected_count` |
 | **HoldingModel**       | `holdings`           | `portfolio_id`/`import_id` FKs, `raw_ticker`, `canonical_ticker`, `exchange`, `asset_class`, `quantity`, `avg_cost`, `currency`, `purchase_date` |
 | **MarketSnapshotModel** | `market_snapshots`  | `ticker`, `snapshot_type`, `params_hash` (unique), `payload_json`, `provider`, `fresh_until` |
-| **InstrumentModel**    | `instruments`        | `ticker` PK, `name`, `exchange`, `sector`, `industry`, `asset_class`, `aliases` (JSON) |
-| **WatchlistModel**     | `watchlists`         | `id`, `user_id` FK, `name`, `slug`, `type` (`portfolio`, `custom`), timestamps |
-| **WatchlistItem**      | `watchlist_items`    | `id`, `watchlist_id` FK, `canonical_ticker`, `exchange`                               |
-| **ResearchRunModel**   | `research_runs`      | `id`, `user_id`, `watchlist_id` FK, `title`, `status` (`running`, `completed`, `failed`), `started_at`, `completed_at`, `error_message` |
-| **ResearchRunEventModel**| `research_run_events`| `id`, `run_id` FK, `node`, `event_type`, `payload_json` (JSONB), `timestamp` |
-| **ResearchScheduleModel**| `research_schedules` | `id`, `user_id`, `cron_expression`, `is_active`, `created_at`              |
-| **ResearchArtifact**   | `research_artifacts` | `run_id` FK, `artifact_type` (macro/sector/ticker/portfolio), `target`, `content_markdown`, `evidence_pack_json`, `recommendation`, `confidence_score` |
+| **InstrumentModel**    | `instruments`        | `ticker` PK, `name`, `exchange`, `sector`, `industry`, `asset_class`, `aliases` |
+| **WatchlistModel**     | `watchlists`         | `user_id` FK, `name`, `slug`, `type` (`portfolio`, `custom`), timestamps   |
+| **WatchlistItem**      | `watchlist_items`    | `watchlist_id` FK, `canonical_ticker`, `exchange`                          |
+| **Artifact**           | `artifacts`          | `source_type`, `source_ref_id` (run id for research), `title`, `content_markdown`, `tags`, `metadata_json` (artifact type, target, verdict, evidence pack), `ticker`, `chroma_indexed` |
+| **AuditEventModel**    | `audit_events`       | `request_id`, `command`, `model_provider`, `model_name`, `payload_json`, `evidence_ids` |
+| **ResearchRunModel**   | `research_runs`      | `user_id`, `watchlist_id` FK, `title`, `status` (`running`, `completed`, `failed`, `cancelled`), `started_at`, `completed_at`, `errors` |
+| **ResearchRunEventModel** | `research_run_events` | `run_id` FK, `node`, `target`, `event_type`, `level`, `summary`, `payload_json`, `created_at` |
+| **RecommendationLogModel** | `recommendation_log` | `run_id`, `ticker`, `recommendation`, `confidence_score`, `target_price`, `price_at_recommendation`, `recommended_on` |
+| **ResearchScheduleModel** | `research_schedules` | `user_id`, `cron_expression`, `watchlist_id` FK, `is_active`, `next_run_at` |
+| **ChatSessionModel**   | `chat_sessions`      | `user_id`, `title`, timestamps                                             |
+| **ChatMessageModel**   | `chat_messages`      | `session_id` FK, `role`, `content`, `thinking`, `blocks_json`, `tool_calls` |
 
 ---
 
-## 4. LangGraph Unified Chat Agent ([graph.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/graph.py))
+## 4. LangGraph Chat Agent ([chat/](../backend/app/chat/))
 
-The primary chat interaction is orchestrated by a unified `MasterGraph` (StateGraph) that routes inputs dynamically based on the presence of a `/` slash command.
+A chat turn is handled by [chat/service.py](../backend/app/chat/service.py), which routes the message, runs a graph, streams SSE events and persists the turn.
 
 ### Architecture & Routing
-The `MasterState` tracks conversation messages and an optional `slash_command` string (e.g., `compare`, `create_artifact`, `recommend`). A router node intercepts the input and conditionally directs the flow:
-- If a slash command is detected, execution is routed to a specialized subgraph (e.g., `compare_graph`, `create_artifact_graph`, `recommend_graph`).
-- If it's a standard query, execution routes to the default `paisa_agent` (a ReAct agent built with `create_react_agent`).
-- Specialized subgraphs process their custom logic, append a final `AIMessage` with tool output to the state, and transition back to `__end__`.
+[chat/commands.py](../backend/app/chat/commands.py) is the one place a message is routed to a command graph. `match_command()` checks the message against the `COMMANDS` registry:
+- `/compare` → [compare/graph.py](../backend/app/compare/graph.py)
+- `/create-artifact` → [create_artifact/graph.py](../backend/app/create_artifact/graph.py)
+- `/recommend` → [recommend/graph.py](../backend/app/recommend/graph.py)
 
-This unified structure ensures all interactions — whether standard chat or specialized slash commands — are persisted sequentially to the conversation history by a single `AsyncPostgresSaver` checkpointer.
+Anything else goes to the free-form `paisa_agent` built in [chat/agent.py](../backend/app/chat/agent.py) (`create_react_agent` with a `SequentialToolNode`). Command graphs emit their result as a card envelope that the frontend renders.
 
 ### Context Management
-Conversation history is maintained automatically using LangGraph's checkpointer. State size is managed dynamically using `trim_messages` inside a `state_modifier` hook for the default `paisa_agent`, which keeps the context window constrained to a maximum token count (e.g., 8000 tokens) before it reaches the LLM, while fully preserving the immutable conversation log in PostgreSQL.
+`chat_messages` is the only conversation store. Each turn loads the session's recent user and assistant messages from it, so free-form chat and slash commands share one memory and the session view shows exactly what the agent saw. The agent trims history to `HISTORY_TOKEN_BUDGET` (8000 tokens) with `trim_messages` before each model call. No chat checkpointer is used.
 
 ### System Prompt
-For the `paisa_agent`, the system prompt is injected at runtime with `{portfolio_context}` — the user's current holdings formatted as a markdown table. The agent persona is **PAISA** (Portfolio Advisor and Investment Strategist Agent).
+The system prompt lives in [prompts/chat/system.md](../backend/app/prompts/chat/system.md) and is rendered per request with `{portfolio_context}` — the user's current holdings as a markdown table. The agent persona is **PAISA** (Portfolio Advisor and Investment Strategist Agent).
 
-### Agent Tools (14 tools)
+### Agent Tools ([chat/tools.py](../backend/app/chat/tools.py))
 
 | Category        | Tool                              | Source Module       |
 | --------------- | --------------------------------- | ------------------- |
@@ -192,23 +210,21 @@ For the `paisa_agent`, the system prompt is injected at runtime with `{portfolio
 |                 | `get_quote_tool`                  | `market_data/tools` |
 |                 | `get_historical_data_tool`        | `market_data/tools` |
 |                 | `get_fundamentals_tool`           | `market_data/tools` |
+|                 | `get_instrument_metadata_tool`    | `market_data/tools` |
 | **Search**      | `web_search_tool`                 | `search/tools`      |
-| **Quant**       | `compute_returns_tool`            | `quant/tools`       |
-|                 | `compute_volatility_tool`         | `quant/tools`       |
-|                 | `compute_max_drawdown_tool`       | `quant/tools`       |
-|                 | `compute_sharpe_ratio_tool`       | `quant/tools`       |
-|                 | `compute_52w_distance_tool`       | `quant/tools`       |
-| **Tech Analysis**| `compute_sma_tool`               | `ta/tools`          |
-|                 | `compute_ema_tool`                | `ta/tools`          |
-|                 | `compute_rsi_tool`                | `ta/tools`          |
+| **Quant + TA**  | `compute_metrics_tool` (returns, volatility, drawdown, Sharpe, 52w distance, SMA/EMA/RSI) | `quant/tools` |
 | **Research**    | `get_ticker_recommendation_tool`  | `portfolio/tools`   |
+| **Watchlists**  | `list_watchlists_tool`            | `watchlist/tools`   |
+|                 | `get_watchlist_items_tool`        | `watchlist/tools`   |
 
 ### Execution Flow
 
 ```
-User message → LLM Agent Node
-                  ├── (has tool_calls) → SequentialToolNode → back to LLM
-                  └── (no tool_calls)  → END (final response)
+User message → chat/commands.match_command
+                  ├── slash command → command graph → card + text
+                  └── free-form     → LLM Agent Node
+                                         ├── (has tool_calls) → SequentialToolNode → back to LLM
+                                         └── (no tool_calls)  → END (final response)
 ```
 
 The LLM decides autonomously which tools to invoke and may loop through
@@ -216,157 +232,185 @@ multiple tool-call rounds before producing a final response.
 
 ---
 
-## 5. Deep Research Pipeline ([research/](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/research/))
+## 5. Deep Research Pipeline ([research/](../backend/app/research/))
 
-A multi-stage LangGraph `StateGraph` that produces structured investment
-research reports with evidence-backed citations.
+A LangGraph `StateGraph` that produces structured investment research reports
+with evidence-backed citations. Runs are checkpointed in Postgres, so a failed
+or cancelled run can resume without redoing finished steps.
 
-### 5.1 State Schema ([state.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/research/state.py))
+### 5.1 State Schema ([state.py](../backend/app/research/state.py))
 
 **`ResearchState(TypedDict)`** tracks:
-- **Targets:** `tickers`, `sectors`, `ticker_to_sector` mapping
+- **Targets:** `tickers`, `discovered_tickers`, `sectors`, `ticker_to_sector` mapping
 - **Evidence packs:** `macro_evidence`, `sector_evidence` (dict), `ticker_evidence` (dict), `portfolio_evidence`
 - **Synthesis outputs:** `macro_synthesis`, `sector_synthesis` (dict), `ticker_synthesis` (dict), `portfolio_synthesis`
-- **Metadata:** `run_id`, `user_id`, `errors`
+- **Metadata:** `run_id`, `user_id`, `watchlist_id`, `errors`
 - **Orchestration Configuration:** `async_execution` (bool)
 
-Concurrent state updates use `Annotated[dict, merge_dict]` and
-`Annotated[list, append_list]` reducers.
+Concurrent updates from the per-ticker branches merge through
+`Annotated[dict, merge_dict]` and `Annotated[list, append_list]` reducers.
 
-### 5.2 Pipeline Graph ([graph.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/research/graph.py))
+### 5.2 Pipeline Graph ([graph.py](../backend/app/research/graph.py))
 
 ```
-START → plan_macro_sector → collect_macro_sector → discover_screen 
-      → plan_tickers → collect_tickers_round1 → evidence_triage 
-      → collect_tickers_round2 → macro_synthesis → sector_synthesis 
-      → ticker_synthesis (5-step) → reconcile_with_prior 
-      → portfolio_synthesis → persist → END
+START → plan_macro_sector → collect_macro_sector → macro_synthesis
+      → sector_synthesis → discover_screen → plan_tickers
+      → research_ticker × N   (one Send per ticker, run in parallel)
+      → reconcile_with_prior → portfolio_synthesis → persist → END
 ```
 
-Fourteen nodes, executed sequentially. Intra-node parallelism (fan-out across
-tickers and sectors) is managed dynamically by checking the `async_execution` state flag and falling back to sequential execution (via `run_concurrently` in `utils.py`) if parallel processing is toggled off (e.g. for local model stability).
+Macro and sector synthesis run before discovery, because spillover extraction
+reads their text. `fan_out_tickers` sends one `research_ticker` task per ticker;
+`RESEARCH_TICKER_CONCURRENCY` caps how many run at once. Inside a node,
+`run_concurrently` ([utils.py](../backend/app/research/utils.py)) falls back to
+sequential execution when `async_execution` is off (e.g. for local models).
 
-### 5.3 Node Details ([nodes/](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/research/nodes/))
+A per-run **budget** ([budget.py](../backend/app/research/budget.py)) caps LLM
+calls and wall-clock minutes through a callback on the graph config. Once spent,
+further calls fail, the node records a failed section, and the fan-out skips
+tickers it has not started.
+
+### 5.3 Node Details ([nodes/](../backend/app/research/nodes/))
 
 | Node                     | File                | What It Does                                                                                  |
 | ------------------------ | ------------------- | --------------------------------------------------------------------------------------------- |
-| **plan_macro_sector**    | `planner.py`        | Resolves user's watchlist → initial sectors. Caches instrument metadata. |
+| **plan_macro_sector**    | `planner.py`        | Resolves the watchlist → initial tickers and sectors. Caches instrument metadata. |
 | **collect_macro_sector** | `collection.py`     | Gathers Tavily macro/sector news using LLM-generated search queries. |
-| **discover_screen**      | `discovery.py`      | Identifies off-watchlist candidates via Nifty 500 price screening and LLM macro/sector spillover extraction. Grades candidates. |
-| **plan_tickers**         | `planner.py`        | Merges watchlisted tickers + discovered tickers into a final ticker list and maps sectors. |
-| **collect_tickers_round1** | `collection.py`   | Parallel evidence gathering via Tavily, Chroma DB, yfinance, quant metrics, and TA indicators. |
-| **evidence_triage**      | `triage.py`         | Enforces `compute_evidence_sufficiency_score()` as a hard gate. Generates targeted follow-up queries using local LLMs. |
-| **collect_tickers_round2** | `collection.py`   | Executes follow-up Tavily queries from triage. |
-| **macro_synthesis**      | `synthesis.py`      | LLM structured output → `MacroSynthesis`. Citation validation against evidence pack. |
-| **sector_synthesis**     | `synthesis.py`      | Parallel LLM calls per sector → `SectorSynthesis`. Citation validation. |
-| **ticker_synthesis**     | `synthesis.py`      | 5-step pipeline: Draft (bear-first) → Critique (red-team) → Revise → Frontier Judgment (CIO override with Ollama Cloud fallback) → Return `TickerSynthesis`. |
-| **reconcile_with_prior** | `reconciliation.py` | Queries Chroma for most recent prior ticker artifact. LLM generates a short drift report (e.g., flipped recommendations) stored in state. |
-| **portfolio_synthesis**  | `synthesis.py`      | CIO-persona LLM → `PortfolioSynthesis`. Computes rolling correlation across tickers on the fly. Ingests drift reports. |
-| **persist**              | `persist.py`        | Writes all artifacts to PostgreSQL and indexes markdown in ChromaDB. |
-| **logger**               | `logger.py`         | System-level logging: Tier-1 orchestration events securely committed to PostgreSQL via a global worker queue. Tier-2 granular payload logging (JSONL) buffered and written to local disk. |
+| **macro_synthesis**      | `synthesis.py`      | LLM structured output → `MacroSynthesis`. Citation validation against the evidence pack. |
+| **sector_synthesis**     | `synthesis.py`      | One LLM call per sector → `SectorSynthesis`. Citation validation. |
+| **discover_screen**      | `discovery.py`      | Finds off-watchlist candidates via Nifty 500 price screening and macro/sector spillover extraction. Grades candidates. |
+| **plan_tickers**         | `planner.py`        | Merges watchlist and discovered tickers into the final list and maps sectors. |
+| **research_ticker**      | `ticker.py`         | Per-ticker pipeline: collect round 1 (Tavily, Chroma, yfinance, quant, TA) → sufficiency triage (`triage.py`) → follow-up search round 2 → draft (bear-first) → critique → revise → CIO delta → citation check → `TickerSynthesis`. |
+| **reconcile_with_prior** | `reconciliation.py` | Finds the most recent prior ticker artifact and writes a short drift report (e.g. flipped verdicts). |
+| **portfolio_synthesis**  | `synthesis.py`      | CIO-persona LLM → `PortfolioSynthesis`. Uses rolling correlation across tickers and the drift reports. |
+| **persist**              | `persist.py`        | Writes artifacts to PostgreSQL, indexes markdown in ChromaDB, and logs each verdict with its price to `recommendation_log` ([track_record.py](../backend/app/research/track_record.py)). |
+| **logger**               | `logger.py`         | Not a graph node. Tier-1 orchestration events go to `research_run_events` through a queue worker and out to SSE subscribers; Tier-2 payload logs (JSONL) go to local disk. |
 
-### 5.4 REST API Endpoints ([router.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/research/router.py))
+### 5.4 REST API Endpoints ([router.py](../backend/app/research/router.py))
 
-- `POST /api/research/trigger` — Spawns async background research task.
-- `GET /api/research/status/{run_id}` — Returns status (`running`, `completed`, `failed`).
-- `GET /api/research/stream/{run_id}` — Live SSE stream emitting Tier-1 orchestration events and Tier-2 string hints (console events).
-- `GET /api/research/logs/{run_id}` — Returns Tier-2 granular JSONL logs (LLM prompts, raw tool calls) straight from disk for terminal debugging.
-- `GET /api/research/recommendations` — Latest ticker recommendations.
-- `GET /api/research/artifact/{run_id}/{type}` — Fetch report & evidence pack.
+- `POST /research/trigger` — Spawns a background research task; returns `run_id`.
+- `POST /research/resume/{run_id}` — Resumes a failed or cancelled run from its checkpoint.
+- `POST /research/cancel/{run_id}` — Cancels an active run.
+- `GET /research/status/{run_id}` — Status (`running`, `completed`, `failed`, `cancelled`) and failed sections.
+- `GET /research/stream/{run_id}` — Live SSE stream; replays the stored backlog first.
+- `GET /research/events/{run_id}` — Polling fallback for the event history (`after` cursor).
+- `GET /research/logs/{run_id}` — Tier-2 JSONL logs straight from disk, for debugging.
+- `GET/PATCH/DELETE /research/runs[/{run_id}]` — Run history, rename, delete.
+- `POST /research/schedule`, `GET /research/schedules`, `DELETE /research/schedules/{id}` — Cron schedules.
+- `GET /research/recommendations` — Latest verdict per ticker in the portfolio watchlist.
+- `GET /research/artifact/{run_id}/{type}` — Report markdown and evidence pack.
 
-| File           | Persona                    | Key Requirements                                      |
-| -------------- | -------------------------- | ----------------------------------------------------- |
-| `macro.py`     | Macroeconomist             | `[id]` citations for every market driver claim         |
-| `sector.py`    | Sector analyst             | Indian industry trends, tailwinds/headwinds, policy    |
-| `ticker.py`    | Buy-side equity analyst    | Numeric bear case, strict confidence scores, kill-the-company risk |
-| `portfolio.py` | Chief Investment Officer   | Allocation adjustments, correlation risk, top picks    |
+Prompts are Markdown files in [prompts/research/](../backend/app/prompts/research/), loaded by thin builders in [research/prompts/](../backend/app/research/prompts/):
 
-`__init__.py` exports `format_evidence_pack(pack)` which serializes evidence
+| Prompt            | Persona                    | Key Requirements                                      |
+| ----------------- | -------------------------- | ----------------------------------------------------- |
+| `macro_*`         | Macroeconomist             | `[id]` citations for every market driver claim         |
+| `sector_*`        | Sector analyst             | Indian industry trends, tailwinds/headwinds, policy    |
+| `ticker_*`        | Buy-side equity analyst, critic, CIO | Numeric bear case, strict confidence scores, kill-the-company risk |
+| `portfolio_*`     | Chief Investment Officer   | Allocation adjustments, correlation risk, top picks    |
+
+`research/prompts/__init__.py` exports `format_evidence_pack(pack)` which serializes evidence
 items with stable citation IDs (e.g. `[news_a1b2c3d4]`, `[mkt_f1e2d3c4]`).
 
-### 5.5 Research Store ([store.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/research/store.py))
+### 5.5 Research Store ([store.py](../backend/app/research/store.py))
 
-- **`save_research_artifact(…)`** — Dual-writes to PostgreSQL + ChromaDB.
+- **`save_artifact(…)` / `save_research_artifact(…)`** — Write to the `artifacts` table (the source of truth) and index in ChromaDB; an indexing failure does not roll back the row.
 - **`search_prior_artifacts(query, …)`** — Semantic vector search in Chroma;
   returns `EvidenceItem` objects (`type="prior_artifact"`) for consumption in
   future research runs.
 
-### 5.6 Research Router ([router.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/research/router.py))
+### 5.6 Research Router ([router.py](../backend/app/research/router.py))
 
-`POST /api/research/trigger` spawns an async background task. Run status is tracked
-in-memory (`RUN_STATUS` dict) with DB fallback after server restarts.
+`POST /research/trigger` spawns an asyncio task registered in `_ACTIVE_TASKS`
+(used for cancellation). The run's row in `research_runs` holds its status and
+errors, and the graph is compiled with the Postgres checkpointer so
+`/resume` continues from the last finished step. Scheduled runs do not go
+through the web process: the **worker** ([worker.py](../backend/app/worker.py))
+polls `research_schedules` every minute via [scheduler.py](../backend/app/research/scheduler.py)
+and runs the graph itself. [cli.py](../backend/app/cli.py) offers the same run
+and resume for system cron.
 
 ---
 
 ## 6. Supporting Backend Modules
 
-### 6.1 Market Data ([market_data/](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/market_data/))
+### 6.1 Market Data ([market_data/](../backend/app/market_data/))
 
-**Data flow:** Free-text query → **resolver** (yfinance search + heuristic
-scoring, India-only filter) → **provider** (`YFinanceProvider` via
-`asyncio.to_thread`) → **cache** (PostgreSQL `market_snapshots` with SHA-256
-param hash, 90s quote TTL, 24h historical TTL for closed sessions) → response.
+**Data flow:** every router, tool and graph node calls `market_data()`
+([service.py](../backend/app/market_data/service.py)) → in-process TTL map →
+PostgreSQL `market_snapshots` (90s quotes, 24h closed bars and fundamentals,
+7d profiles) → **provider** (`YFinanceProvider` via `asyncio.to_thread`) behind
+a concurrency limit and minimum call spacing. Concurrent requests for the same
+key share one upstream call.
 
 Key files:
-- [resolver.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/market_data/resolver.py) — `resolve_asset()`, heuristic confidence scoring
-- [provider.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/market_data/provider.py) — `YFinanceProvider` implementing `MarketDataProvider` protocol
-- [cache.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/market_data/cache.py) — `get_cached()` / `put_cache()` with PostgreSQL upsert
-- [schemas.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/market_data/schemas.py) — `MarketQuote`, `HistoricalBar`, `Asset`, `FundamentalsSnapshot`
-- [router.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/market_data/router.py) — REST endpoints under `/tools/`
+- [service.py](../backend/app/market_data/service.py) — `MarketDataService`, `market_data()`, `set_market_data()` (tests)
+- [provider.py](../backend/app/market_data/provider.py) — `YFinanceProvider` implementing `MarketDataProvider` protocol
+- [cache.py](../backend/app/market_data/cache.py) — `get_cached()` / `put_cache()` with PostgreSQL upsert
+- [resolver.py](../backend/app/market_data/resolver.py) — free-text → NSE/BSE asset resolution
+- [schemas.py](../backend/app/market_data/schemas.py) — `MarketQuote`, `HistoricalBar`, `Asset`, `FundamentalsSnapshot`
+- [router.py](../backend/app/market_data/router.py) — REST endpoints under `/tools/`
 
-### 6.2 Search ([search/](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/search/))
+### 6.2 Search ([search/](../backend/app/search/))
 
-- [client.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/search/client.py) — Tavily API integration with DB-backed cache (20-min TTL, `snapshot_type="search_snapshot"`). Produces `EvidenceItem` objects with stable IDs (`news_<8-hex-sha256(url)>`).
-- [tools.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/search/tools.py) — `web_search_tool` for the agent.
-- [stocks_router.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/search/stocks_router.py) — `GET /api/search/stocks` serving in-memory stock autocomplete from `data/stocks.json` for the frontend search bar.
+- [client.py](../backend/app/search/client.py) — Tavily API integration with DB-backed cache (`snapshot_type="search_snapshot"`). Produces `EvidenceItem` objects with stable IDs (`news_<8-hex-sha256(url)>`).
+- [tools.py](../backend/app/search/tools.py) — `web_search_tool` for the agent.
+- [stocks_router.py](../backend/app/search/stocks_router.py) — `GET /search/stocks`, autocomplete through `resolve_instrument` over the `instruments` table ([instruments/](../backend/app/instruments/)).
 
-### 6.3 Portfolio ([portfolio/](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/portfolio/))
+### 6.3 Portfolio ([portfolio/](../backend/app/portfolio/))
 
-- [lib.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/portfolio/lib.py) — `get_ticker_recommendation()` queries latest `ResearchArtifact` for a ticker.
-- [tools.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/portfolio/tools.py) — `get_ticker_recommendation_tool` for the agent.
+- [router.py](../backend/app/portfolio/router.py) / [schemas.py](../backend/app/portfolio/schemas.py) — Endpoints and their response models.
+- [service.py](../backend/app/portfolio/service.py) — Holdings, quotes, valued portfolio, `get_ticker_recommendation()` (latest ticker artifact).
+- [repository.py](../backend/app/portfolio/repository.py) — Queries on portfolios, holdings and artifacts.
+- [tools.py](../backend/app/portfolio/tools.py) — `get_ticker_recommendation_tool` for the agent.
 
-### 6.4 Portfolio Service ([portfolio_service.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/portfolio_service.py))
+### 6.4 Portfolio Service ([portfolio/service.py](../backend/app/portfolio/service.py))
 
-Handles CSV ingestion with **FIFO lot-matching**: buy trades enqueue lots, sell
-trades dequeue from front, accumulating `realized_pnl`. Remaining positions
-produce weighted `avg_cost`. Operates atomically within a single DB transaction.
+`replace_portfolio_from_csv()` handles CSV ingestion with **FIFO lot-matching**
+([fifo.py](../backend/app/portfolio/fifo.py)): buy trades enqueue lots, sell
+trades dequeue from the front, accumulating `realized_pnl`; splits are
+supported and oversells produce warnings. Remaining lots give a weighted
+`avg_cost`. It runs in a single DB transaction.
 
-### 6.5 Portfolio Parser ([portfolio_parser.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/portfolio_parser.py))
+### 6.5 Portfolio Parser ([portfolio_parser.py](../backend/app/portfolio_parser.py))
 
-Parses tradebook CSVs with header auto-detection. Normalizes tickers (strips
-`.NS`/`.BO` suffixes, applies corporate renames via `TICKER_RENAMES`). Returns
-`ParseResult` with `holdings: list[ParsedHolding]` and `errors: list[CsvFieldError]`.
+Parses tradebook CSVs with header aliases for common broker exports. Maps
+tickers to exchange symbols (`.NS`/`.BO`) via [instruments/identity.py](../backend/app/instruments/identity.py).
+Returns a result with `holdings` and `errors: list[CsvFieldError]`.
 
-### 6.6 Quant ([quant/](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/quant/))
+### 6.6 Quant ([quant/](../backend/app/quant/))
 
 Pure-Python quantitative finance (no pandas dependency):
-- [lib.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/quant/lib.py) — `compute_returns`, `compute_volatility`, `compute_max_drawdown`, `compute_sharpe_ratio` (risk-free = 6.5% India 10Y), `compute_52w_distance`, `compute_correlation_matrix`, `compute_all_metrics`.
-- [tools.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/quant/tools.py) — 5 `@tool` wrappers.
+- [lib.py](../backend/app/quant/lib.py) — `compute_returns`, `compute_volatility`, `compute_max_drawdown`, `compute_sharpe_ratio` (risk-free = 6.5% India 10Y), `compute_52w_distance`, `compute_correlation_matrix`, `compute_all_metrics`.
+- [tools.py](../backend/app/quant/tools.py) — `compute_metrics_tool`: all metrics plus SMA-50, EMA-20 and RSI-14 in one call.
 
-### 6.7 Technical Analysis ([ta/](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/ta/))
+### 6.7 Technical Analysis ([ta/](../backend/app/ta/))
 
-- [lib.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/ta/lib.py) — `compute_sma`, `compute_ema`, `compute_rsi` (Wilder's smoothing). Returns `list[float | None]` aligned with input bars.
-- [tools.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/ta/tools.py) — 3 `@tool` wrappers.
+- [lib.py](../backend/app/ta/lib.py) — `compute_sma`, `compute_ema`, `compute_rsi` (Wilder's smoothing). Returns `list[float | None]` aligned with input bars. Exposed to the agent through `compute_metrics_tool`.
 
-### 6.8 Evidence ([evidence/](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/evidence/))
+### 6.8 Evidence ([evidence/](../backend/app/evidence/))
 
-- [schemas.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/evidence/schemas.py) — `EvidenceItem` (id, type, source, url, title, freshness, summary), `EvidencePack` (target, items, `item_ids` property).
-- [lib.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/evidence/lib.py) — `validate_citations(text, pack)` extracts `[id]` tags via regex and checks against pack IDs. `compute_evidence_sufficiency_score()` scores completeness (0–100). `apply_price_shock()` and `compute_scenario_ev()` for scenario analysis. Compliance audit logging to `paisa.compliance.audit`.
+- [schemas.py](../backend/app/evidence/schemas.py) — `EvidenceItem` (id, type, source, url, title, freshness, summary), `EvidencePack` (target, items, `item_ids` property).
+- [lib.py](../backend/app/evidence/lib.py) — `validate_citations(text, pack)` extracts `[id]` tags via regex and checks against pack IDs. `compute_evidence_sufficiency_score()` scores completeness (0–100). Compliance audit logging to `paisa.compliance.audit`.
 
-### 6.9 Briefing ([briefing/](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/briefing/))
+### 6.9 Briefing ([briefing/](../backend/app/briefing/))
 
-- [service.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/briefing/service.py) — `get_briefing_data()`: market status (NSE hours), climate strip (Nifty 50, India VIX, holdings breadth, net P&L), action desk (high-confidence or shifted research recs, up to 5 cards), news carousel (deduplicated top 5).
-- [router.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/briefing/router.py) — `GET /api/briefing/`.
-- [schemas.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/briefing/schemas.py) — `BriefingResponse`, `ClimateData`, `ActionCard`, `NewsItem`, etc.
+- [service.py](../backend/app/briefing/service.py) — `get_briefing_data()`: market status (NSE hours), climate strip (Nifty 50, India VIX, holdings breadth, net P&L), action desk (high-confidence or shifted research recs, up to 5 cards), news carousel (deduplicated top 5).
+- [router.py](../backend/app/briefing/router.py) — `GET /briefing/`.
+- [schemas.py](../backend/app/briefing/schemas.py) — `BriefingResponse`, `ClimateData`, `ActionCard`, `NewsItem`, etc.
 
-### 6.10 Watchlist ([watchlist/](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/watchlist/))
+### 6.10 Watchlist ([watchlist/](../backend/app/watchlist/))
 
-- [service.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/watchlist/service.py) — `get_watchlist()` returns the tickers for a specific watchlist. If `type="portfolio"`, it dynamically queries the user's holdings; if `type="custom"`, it queries `WatchlistItem`. Supports full CRUD (create, rename, delete) for custom watchlists and managing items.
+- [service.py](../backend/app/watchlist/service.py) — `get_watchlist()` returns the tickers for a specific watchlist. If `type="portfolio"`, it dynamically queries the user's holdings; if `type="custom"`, it queries `WatchlistItem`. Supports full CRUD (create, rename, delete) for custom watchlists and managing items.
+- [router.py](../backend/app/watchlist/router.py) / [schemas.py](../backend/app/watchlist/schemas.py) — Endpoints and request/response models.
+- [tools.py](../backend/app/watchlist/tools.py) — `list_watchlists_tool`, `get_watchlist_items_tool`.
 
-### 6.11 LLM Provider ([llm/provider.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/llm/provider.py))
+### 6.11 LLM Provider ([llm/provider.py](../backend/app/llm/provider.py))
 
-- `get_chat_model(temperature, streaming, provider, model)` — Returns `ChatGroq` or `ChatOllama` based on config.
-- `get_structured_model(schema, …)` — Wraps chat model with `.with_structured_output(schema)` for research synthesis nodes.
+- Four providers: Groq, Gemini, Ollama and Ollama Cloud.
+- **Roles** (`chat`, `commands`, `research_light`, `research_analysis`, `research_cio`) each have an ordered route from `LLM_ROUTE_*`; `model_for_role()` / `structured_for_role()` build the first configured model with the rest attached as fallbacks.
+- `get_chat_model(…)` builds one client for an explicit provider/model (the chat model picker).
+- Gemini calls inside a research run are paced and stop after a quota error (`gemini_run_guard`); local Ollama inference is capped at two concurrent calls.
 
 ---
 
@@ -374,82 +418,91 @@ Pure-Python quantitative finance (no pandas dependency):
 
 ### 7.1 Stack
 
-- **Framework:** React 18 + TypeScript
-- **Build:** Vite 6 (`@vitejs/plugin-react`)
-- **Styling:** Vanilla CSS with Figma-exported design tokens
-- **Key Libraries:** `@xyflow/react` (graph viz), `lucide-react` (icons), `marked` (markdown rendering), `clsx` + `tailwind-merge` (class utilities)
+- **Framework:** React 19 + TypeScript
+- **Build:** Vite (`@vitejs/plugin-react`), Vitest + Testing Library for tests
+- **UI:** Mantine 9 (`@mantine/core`, `hooks`, `modals`, `notifications`), light and dark schemes
+- **Data:** TanStack React Query over an `openapi-fetch` client typed from the generated OpenAPI schema
+- **Key Libraries:** `react-router-dom` (routing), `lucide-react` (icons), `marked` + `dompurify` (sanitized markdown)
 
-### 7.2 Vite API Proxy ([vite.config.ts](file:///Users/pranjal/Projects/financial-agent/dev/frontend/vite.config.ts))
+### 7.2 Vite API Proxy ([vite.config.ts](../frontend/vite.config.ts))
 
-All backend endpoints are prefixed with `/api` and globally proxied to `http://127.0.0.1:8000` via Vite's `server.proxy` configuration.
+All backend endpoints live under `/api/v1`; Vite proxies `/api` to `http://127.0.0.1:8000`.
 
-### 7.3 App Shell Layout ([App.tsx](file:///Users/pranjal/Projects/financial-agent/dev/frontend/src/App.tsx))
+### 7.3 App Shell Layout ([AppLayout.tsx](../frontend/src/components/AppLayout.tsx))
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│                     Top Header Bar                      │
-│  (search bar, portfolio button, user profile)           │
+│                     Header                              │
+│  (nav toggle, stock search, health, holdings, theme)    │
 ├──────────┬──────────────────────────┬───────────────────┤
-│  Left    │    Main Workspace        │  Right Drawer     │
-│  Sidebar │                          │  (Portfolio Quick  │
-│  (272px) │  Tabs: Chat | Portfolio  │   View, 340px,    │
-│          │        | Research        │   collapsible)     │
-│  • Logo  │                          │                    │
-│  • Nav   │                          │  Live quotes +     │
-│  • CSV   │                          │  sparklines for    │
-│    Upload│                          │  held tickers      │
-│  • Status│                          │                    │
+│  Navbar  │    Main (routed page)    │  Aside            │
+│          │                          │  (HoldingsPanel,  │
+│  • Home  │                          │   collapsible)    │
+│  • Chat  │                          │                   │
+│  • Port- │                          │  Live quotes +    │
+│    folio │                          │  sparklines for   │
+│  • Rese- │                          │  held tickers     │
+│    arch  │                          │                   │
+│  • Lib.  │                          │                   │
+│  • Sett. │                          │                   │
 └──────────┴──────────────────────────┴───────────────────┘
 ```
 
-**Left Sidebar:** Logo ("PAISA"), nav links (Home/Chat, Portfolio, Research,
-Artifacts, Settings), tradebook CSV upload box with validation status, backend
-connectivity indicator.
+**Navbar:** Mantine `NavLink`s for Home, Chat, Portfolio, Research, Library and Settings.
 
-**Main Workspace Routes (`<Routes>`):**
-- **`/home`** — Landing page featuring `BriefingZone` (climate stats, action desk, news carousel), recent conversations grid, and a prompt composer to initiate new chat sessions.
-- **`/chat` & `/chat/:id`** — `ChatLayout`: Full chat history browser with a sidebar of past sessions. Main view shows message streams, `ToolCallCard` components, and Markdown rendering.
-- **`/portfolio`** — `PortfolioZone`: summary cards, holdings table with AI stance pills and confidence bars.
-- **`/research`** — `ResearchLayout`: orchestration graph viewer (React Flow DAG), run history sidebar, node details panel, evidence drawer.
-- **`/library`** — `LibraryZone`: saved artifacts.
-- **`/settings`** — `SettingsZone`: model selection and API keys.
+**Main Routes ([router.tsx](../frontend/src/router.tsx)):**
+- **`/home`** — `HomePage`: `Briefing` (climate stats, action desk, news), recent conversations and a composer that starts a new chat.
+- **`/chat` & `/chat/:sessionId`** — `ChatLayout` with a session list; `ChatPage` streams messages, tool calls and command cards.
+- **`/portfolio`** — `PortfolioPage`: holdings tab (valued holdings, verdicts, tradebook upload) and watchlists tab.
+- **`/research/:runId?`** — `ResearchPage`: run history, trigger and schedules; `RunView` folds the run's event stream into pipeline stages and per-ticker progress; `ReportDrawer` shows a report and its evidence.
+- **`/library`** — `LibraryPage`: saved artifacts grouped by day.
+- **`/settings`** — `SettingsPage`: model selection.
 
-**Right Drawer:** Collapsible quick-view of holdings with live prices, P&L %,
-and SVG sparkline charts.
+**Aside:** Collapsible `HoldingsPanel` (toggled from the header) with live prices, P&L % and sparklines.
 
 ### 7.4 Key Components
 
 | Component                   | File                                                      | Purpose                                              |
 | --------------------------- | --------------------------------------------------------- | ---------------------------------------------------- |
-| **App**                     | [App.tsx](file:///Users/pranjal/Projects/financial-agent/dev/frontend/src/App.tsx) | Root shell, chat streaming, state management |
-| **PortfolioZone**           | [PortfolioZone.tsx](file:///Users/pranjal/Projects/financial-agent/dev/frontend/src/PortfolioZone.tsx) | Full portfolio dashboard with valued holdings |
-| **StockSearch**             | [StockSearch.tsx](file:///Users/pranjal/Projects/financial-agent/dev/frontend/src/components/StockSearch.tsx) | Premium stock search autocomplete with chat redirection |
-| **BriefingZone**            | [BriefingZone.tsx](file:///Users/pranjal/Projects/financial-agent/dev/frontend/src/BriefingZone.tsx) | Morning briefing: climate strip, action desk, news |
-| **ResearchLayout**          | [ResearchLayout.tsx](file:///Users/pranjal/Projects/financial-agent/dev/frontend/src/features/research/ResearchLayout.tsx) | Research run viewer with DAG graph |
-| **OrchestrationGraph**      | [OrchestrationGraph.tsx](file:///Users/pranjal/Projects/financial-agent/dev/frontend/src/features/research/components/OrchestrationGraph.tsx) | React Flow DAG of research pipeline execution |
-| **RunHistorySidebar**       | [RunHistorySidebar.tsx](file:///Users/pranjal/Projects/financial-agent/dev/frontend/src/features/research/components/RunHistorySidebar.tsx) | Past research run list |
-| **NodeDetailsPanel**        | [NodeDetailsPanel.tsx](file:///Users/pranjal/Projects/financial-agent/dev/frontend/src/features/research/components/NodeDetailsPanel.tsx) | Execution logs for a selected graph node |
-| **EvidenceDrawer**          | [EvidenceDrawer.tsx](file:///Users/pranjal/Projects/financial-agent/dev/frontend/src/features/research/components/EvidenceDrawer.tsx) | Included/discarded evidence viewer |
-| **ScheduleModal**           | [ScheduleModal.tsx](file:///Users/pranjal/Projects/financial-agent/dev/frontend/src/features/research/ScheduleModal.tsx) | Modal UI for setting recurring research schedules with human-readable options and presets |
-| **ActiveSchedulesModal**    | [ActiveSchedulesModal.tsx](file:///Users/pranjal/Projects/financial-agent/dev/frontend/src/features/research/ActiveSchedulesModal.tsx) | Modal UI listing all active background schedules with next run time and deletion controls |
+| **AppLayout**               | [AppLayout.tsx](../frontend/src/components/AppLayout.tsx) | Mantine `AppShell`: header, navbar, holdings aside |
+| **StockSearch**             | [StockSearch.tsx](../frontend/src/components/StockSearch.tsx) | Stock autocomplete that opens a chat about the pick |
+| **Briefing**                | [Briefing.tsx](../frontend/src/features/home/Briefing.tsx) | Morning briefing: climate strip, action desk, news |
+| **HoldingsPanel**           | [HoldingsPanel.tsx](../frontend/src/features/home/HoldingsPanel.tsx) | Holdings with live prices, P&L % and sparklines |
+| **ChatPage / Composer**     | [ChatPage.tsx](../frontend/src/features/chat/ChatPage.tsx), [Composer.tsx](../frontend/src/features/chat/Composer.tsx) | Streaming chat, slash commands, ticker mentions |
+| **useChatStream**           | [useChatStream.ts](../frontend/src/features/chat/useChatStream.ts) | Chat SSE client and message assembly |
+| **HoldingsTab / WatchlistsTab** | [HoldingsTab.tsx](../frontend/src/features/portfolio/HoldingsTab.tsx), [WatchlistsTab.tsx](../frontend/src/features/portfolio/WatchlistsTab.tsx) | Valued holdings with verdicts; watchlist CRUD |
+| **ResearchPage / RunView**  | [ResearchPage.tsx](../frontend/src/features/research/ResearchPage.tsx), [RunView.tsx](../frontend/src/features/research/RunView.tsx) | Run list and live run view |
+| **ReportDrawer**            | [ReportDrawer.tsx](../frontend/src/features/research/ReportDrawer.tsx) | Report markdown, verdict and evidence |
+| **ScheduleModal / SchedulesModal** | [ScheduleModal.tsx](../frontend/src/features/research/ScheduleModal.tsx), [SchedulesModal.tsx](../frontend/src/features/research/SchedulesModal.tsx) | Create schedules from presets; list and delete them |
 
 ### 7.5 Frontend ↔ Backend Communication
 
-| Frontend Action          | Protocol    | Endpoint                         |
-| ------------------------ | ----------- | -------------------------------- |
-| Send chat message        | SSE stream  | `POST /api/chat`                     |
-| Upload tradebook CSV     | REST        | `POST /api/portfolio/upload`         |
-| View raw portfolio       | REST        | `GET /api/portfolio`                 |
-| View valued portfolio    | REST        | `GET /api/portfolio/valued`          |
-| Refresh live quotes      | REST        | `GET /api/portfolio/quotes`          |
-| Trigger deep research    | REST        | `POST /api/research/trigger`         |
-| Poll research status     | REST        | `GET /api/research/status/{run_id}`  |
-| Search stocks            | REST        | `GET /api/search/stocks`         |
-| View research artifact   | REST        | `GET /api/research/artifact/…`       |
-| Get recommendations      | REST        | `GET /api/research/recommendations`  |
-| Load morning briefing    | REST        | `GET /api/briefing/`                 |
-| Resolve ticker           | REST        | `GET /api/tools/resolve-asset`       |
-| Get stock quote          | REST        | `GET /api/tools/quote`               |
+The client is generated, not hand-written: `npm run gen:api` dumps the backend's
+OpenAPI schema to `frontend/openapi.json` and generates
+[schema.d.ts](../frontend/src/api/schema.d.ts) with `openapi-typescript`.
+[client.ts](../frontend/src/api/client.ts) wraps `openapi-fetch`, and
+[queries.ts](../frontend/src/api/queries.ts) holds the React Query hooks.
+[types.ts](../frontend/src/api/types.ts) only aliases generated schemas and
+describes research SSE events. CI runs `npm run check:api`, which fails if the
+committed schema is out of date.
+
+| Frontend Action          | Protocol    | Endpoint (under `/api/v1`)     |
+| ------------------------ | ----------- | ------------------------------ |
+| Send chat message        | SSE stream  | `POST /chat`                   |
+| Chat sessions            | REST        | `/chat/sessions…`              |
+| Upload tradebook CSV     | REST        | `POST /portfolio/upload`       |
+| View holdings / valued   | REST        | `GET /portfolio`, `GET /portfolio/valued` |
+| Refresh live quotes      | REST        | `GET /portfolio/quotes`        |
+| Watchlists               | REST        | `/watchlists…`                 |
+| Library                  | REST        | `/artifacts…`                  |
+| Trigger / resume / cancel research | REST | `POST /research/trigger`, `/resume/{id}`, `/cancel/{id}` |
+| Follow a research run    | SSE stream  | `GET /research/stream/{run_id}` |
+| Run status               | REST        | `GET /research/status/{run_id}` |
+| View research report     | REST        | `GET /research/artifact/…`     |
+| Schedules                | REST        | `/research/schedule(s)…`       |
+| Search stocks            | REST        | `GET /search/stocks`           |
+| Load morning briefing    | REST        | `GET /briefing/`               |
+| Model picker / health    | REST        | `GET /models`, `GET /health`   |
 
 ---
 
@@ -459,51 +512,50 @@ and SVG sparkline charts.
 
 ```
 User types message
-  → Frontend POST /api/chat (SSE)
-  → main.py builds portfolio context from DB
-  → graph.py create_react_agent invoked with portfolio-injected system prompt
-  → LLM decides: respond directly or call tools
-  → SequentialToolNode executes tools one at a time
-  → Tool results fed back to LLM for next round
-  → Final response streamed as SSE tokens to frontend
+  → Frontend POST /api/v1/chat (SSE)
+  → chat/service.py loads session history from chat_messages, saves the user message
+  → chat/commands.match_command:
+      - slash command → command graph → card envelope + text
+      - otherwise     → chat/agent.py ReAct agent with portfolio-injected system prompt
+  → SequentialToolNode executes tools one at a time; results fed back to the LLM
+  → Tokens, tool calls and results streamed as SSE
+  → Assistant message (text, blocks, tool calls) saved to chat_messages
 ```
 
 ### 8.2 Portfolio Upload Flow
 
 ```
 User uploads CSV
-  → POST /api/portfolio/upload
-  → portfolio_parser.py: header detection → broker-specific parsing → ticker normalization
-  → portfolio_service.py: FIFO lot-matching (buy lots queued, sell lots dequeued)
+  → POST /api/v1/portfolio/upload
+  → portfolio_parser.py: header aliases → row validation → exchange symbols
+  → portfolio/fifo.py: FIFO lot-matching (buy lots queued, sell lots dequeued, splits applied)
   → Realized P&L calculated, net positions with weighted avg_cost determined
-  → Atomic DB transaction: delete old holdings, insert new import + holdings
-  → Response: saved holdings summary
+  → Atomic DB transaction: record import, replace holdings, ensure instruments
+  → Response: UploadResult (imported count, holdings, warnings) or 400 UploadErrorResponse
 ```
 
 ### 8.3 Deep Research Flow
 
 ```
-POST /api/research/trigger → async background task
+POST /api/v1/research/trigger (or a schedule fired by the worker)
+  → research_runs row (running) + graph compiled with the Postgres checkpointer
   → planner: resolve watchlist → tickers + sectors (instruments cache + yfinance fallback)
-  → collection: parallel evidence gathering
-      - Tavily: macro news, sector news, ticker news
-      - ChromaDB: prior research artifacts
-      - yfinance: quotes + fundamentals
-      - quant: CAGR, Sharpe, max drawdown
-      - TA: RSI-14, SMA-50
-      - Portfolio: return correlation matrix
-  → macro_synthesis: LLM → MacroSynthesis (outlook + drivers + citations)
-  → sector_synthesis: parallel LLM per sector → SectorSynthesis
-  → ticker_synthesis: parallel LLM per ticker → TickerSynthesis
-      (recommendation, confidence, target price, bear case, kill-the-company risk)
+  → collect_macro_sector → macro_synthesis → sector_synthesis
+  → discover_screen → plan_tickers
+  → research_ticker per ticker, in parallel:
+      - collect: Tavily news, ChromaDB prior artifacts, yfinance quote + fundamentals, quant, TA
+      - triage → follow-up search → draft → critique → revise → CIO → citation check
+      → TickerSynthesis (recommendation, confidence, target price, bear case, kill-the-company risk)
+  → reconcile_with_prior: drift vs the previous run
   → portfolio_synthesis: CIO LLM → PortfolioSynthesis (allocations, risk aggregates)
-  → persist: dual-write to PostgreSQL + ChromaDB
+  → persist: artifacts → PostgreSQL + ChromaDB; verdicts → recommendation_log
+  → run marked completed / failed / cancelled; events streamed throughout over SSE
 ```
 
 ### 8.4 Briefing Flow
 
 ```
-GET /api/briefing/
+GET /api/v1/briefing/
   → Market status check (NSE hours)
   → Concurrent fetch: Nifty 50, India VIX, holdings breadth, net P&L
   → Latest research artifacts → action cards (high confidence or shifted recs)
@@ -515,16 +567,23 @@ GET /api/briefing/
 
 ## 9. Testing
 
-Tests live in [backend/tests/](file:///Users/pranjal/Projects/financial-agent/dev/backend/tests/) and run via `pytest` with `asyncio_mode = "auto"`.
+Backend tests live in [backend/tests/](../backend/tests/) and run with `uv run pytest` from the repository root. They use a separate `scale_finance_test` database on the local Postgres and make no LLM or paid API calls (market data and search are faked). Frontend tests run with `npm test` (Vitest). CI ([.github/workflows/](../.github/workflows/)) runs ruff, pytest, eslint, prettier, Vitest, `check:api` and the build.
 
-| Test File                     | Coverage Area                        |
+| Test File / Folder            | Coverage Area                        |
 | ----------------------------- | ------------------------------------ |
+| `test_api_shapes.py`          | Response models and JSON shapes of portfolio, watchlist, artifacts and research endpoints |
 | `test_chat_endpoint.py`       | SSE chat streaming, event parsing    |
-| `test_agent_graph.py`         | LangGraph agent compilation, routing |
-| `test_portfolio_endpoints.py` | Portfolio CRUD API endpoints          |
+| `test_agent_graph.py`         | Tool-card summaries of tool output   |
+| `test_graph_routing.py`       | Chat model construction per provider |
+| `test_portfolio_endpoints.py` | Portfolio upload and read endpoints  |
 | `test_portfolio_parser.py`    | CSV parsing, ticker normalization    |
 | `test_briefing.py`            | Briefing service                     |
+| `test_compare.py`             | `/compare` input parsing             |
 | `test_deep_research.py`       | Research pipeline                    |
+| `test_scheduler_sync.py`      | Schedule table → scheduler sync      |
+| `test_instrument_resolver.py`, `test_search_client.py` | Instrument resolution, Tavily client |
+| `market_data/`                | Cache, resolver, tools, `/tools` endpoints |
+| `unit/`                       | FIFO, quant/TA libs, identity, LLM routing, ticker fan-out, track record, eval harness |
 
 ---
 
@@ -535,14 +594,17 @@ Tests live in [backend/tests/](file:///Users/pranjal/Projects/financial-agent/de
 | Package                 | Purpose                             |
 | ----------------------- | ----------------------------------- |
 | `fastapi[standard]`     | Web framework + Uvicorn             |
-| `langgraph`             | Agent graph orchestration           |
+| `langgraph`             | Agent and research graph orchestration |
+| `langgraph-checkpoint-postgres` | Resumable research runs     |
 | `langchain` / `langchain-core` | Tool and model abstractions  |
-| `langchain-groq`        | Groq Cloud LLM provider            |
-| `langchain-ollama`      | Local Ollama LLM provider           |
+| `langchain-groq`        | Groq Cloud LLM provider             |
+| `langchain-google-genai`| Gemini LLM provider                 |
+| `langchain-ollama`      | Ollama and Ollama Cloud providers   |
 | `langchain-chroma`      | ChromaDB vector store integration   |
 | `sqlalchemy[asyncio]`   | Async ORM                           |
 | `asyncpg`               | PostgreSQL async driver             |
 | `alembic`               | Database migrations                 |
+| `apscheduler`           | Cron schedules for research runs    |
 | `yfinance`              | Market data from Yahoo Finance      |
 | `tavily-python`         | Web search API                      |
 | `httpx`                 | Async HTTP client                   |
@@ -555,9 +617,11 @@ Tests live in [backend/tests/](file:///Users/pranjal/Projects/financial-agent/de
 | Package               | Purpose                           |
 | ---------------------- | --------------------------------- |
 | `react` / `react-dom`  | UI framework                      |
-| `vite`                 | Build tool + dev server           |
-| `@xyflow/react`        | React Flow graph visualization    |
+| `react-router-dom`     | Routing                           |
+| `@mantine/*`           | Component library and theming     |
+| `@tanstack/react-query`| Server state and caching          |
+| `openapi-fetch` / `openapi-typescript` | Typed API client generated from the backend schema |
+| `vite` / `vitest`      | Build tool, dev server, tests     |
 | `lucide-react`         | Icon library                      |
-| `marked`               | Markdown → HTML rendering         |
-| `clsx` / `tailwind-merge` | CSS class utilities            |
+| `marked` / `dompurify` | Markdown rendering, sanitized     |
 | `typescript`           | Type safety                       |
