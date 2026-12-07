@@ -110,12 +110,27 @@ Roughly 6–8 weeks at that pace. Anything can be reordered; M2 (track record) i
 - **Scheduled tasks**: limited use while everything lives on the laptop. Two worth having: a weekly local job that runs the eval harness and the track-record scorer and posts the numbers, and (if you host the worker) the trigger scan. Cloud scheduled tasks can't reach your local Postgres.
 - **Cadence**: each thread works in ~5-hour cycles, stops at a clean commit, and notes in its PR where it stopped.
 
-## 7. Open questions (these change the plan)
+## 7. Decisions so far (2026-12-07)
 
-1. **Investing or trading?** Should suggestions stay long-horizon (weeks to years, as the principles say), or do you actually want short-term trade ideas? This decides whether TA-driven alerts and intraday data matter at all.
-2. **US stocks: research only, or held in your portfolio too?** Research-only is mostly a data-layer job. Holding them means USD cost basis, FX at trade date, importing from a US-investing broker, and different tax rules; roughly double the work.
-3. **Can the worker run somewhere always-on?** A free VM (e.g. Oracle Cloud's always-free tier) or a home machine makes the inbox and scheduled research reliable. If it must stay laptop-only, I'll design for "catch up on open": triggers evaluate the missed window when the app starts.
-4. **Personal tool, or something others may use later?** If personal, no auth and no compliance work. If others, auth and a SEBI-aware stance on recommendations need to shape M3 onwards.
-5. **Pace.** Is two cycles a week about right, and are you OK with two threads at a time?
+1. **Long-term investing calls**, not short-term trade ideas. TA stays a supporting lens; no intraday data or trade-signal alerts.
+2. **US stocks**: build multi-market research and watchlists first (tiers 1–2 below); holding US stocks in the portfolio (tier 3) only if Pranjal actually holds them.
+3. **Always-on**: the worker and Postgres will run on Pranjal's homelab. Packaging it as Docker images + compose is also the first step toward a distributable build.
+4. **Personal tool for now, distributable later**: keep `user_id` scoping and config-driven setup; no auth or SEBI-facing work until distribution is real.
+5. **Pace**: no fixed cadence. Work runs continuously in waves of up to three parallel workstreams, limited only by usage limits.
+
+### US equities: depth tiers
+
+| Tier | What it covers | Effort |
+|---|---|---|
+| 1. Research coverage | `market`/`currency`/`exchange` on instruments; resolver accepts `AAPL` and `RELIANCE.NS`; yfinance quotes and history; SEC EDGAR company facts for fundamentals; per-market benchmark (S&P 500 vs Nifty 50) in research and track record; S&P 500 screener list | ~1.5 cycles |
+| 2. Cross-market watchlists | Mixed watchlists, USD/INR history (`USDINR=X`), INR-normalized comparison, both markets' hours and holidays in the briefing | ~0.5 cycle |
+| 3. Holdings | US broker CSV import (each broker differs), USD cost basis with FX at trade date, INR return split into stock return and rupee move, dividends net of US withholding, Indian tax treatment of foreign shares | ~2 cycles |
+
+## 8. Execution waves
+
+- **Wave 1 (running)**: track record; typed API responses + docs reset; research architecture doc.
+- **Wave 2**: conversation management + composer v2; US tiers 1–2; homelab packaging (Dockerfiles, compose with worker, health checks).
+- **Wave 3**: inbox with deterministic triggers; stress test; design-system pass + stock page.
+- **Wave 4**: research v2 per `docs/RESEARCH_ARCHITECTURE.md`; free LLM providers once keys exist; library v2.
 
 Sources for the external facts above: [Google Finance Deep Search announcement](https://blog.google/products/search/new-google-finance-ai-deep-search/), [Google Finance June 2026 update](https://blog.google/products-and-platforms/products/search/google-finance-updates-june-2026/), [OpenRouter on free LLM API limits](https://openrouter.ai/blog/tutorials/free-llm-apis-compared/), [SEC EDGAR APIs](https://www.sec.gov/search-filings/edgar-application-programming-interfaces).
