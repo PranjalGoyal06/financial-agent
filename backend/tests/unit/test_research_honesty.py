@@ -5,13 +5,20 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timezone
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from app.evidence.schemas import EvidenceItem, EvidencePack
 from app.research import citations
-from app.research.nodes import synthesis
-from app.research.schemas import CioDelta, MacroSynthesis, PortfolioSynthesis, TickerSynthesis
+from app.research.nodes import discovery, synthesis
+from app.research.nodes.discovery import CandidateGrading
+from app.research.schemas import (
+    CioDelta,
+    MacroSynthesis,
+    PortfolioSynthesis,
+    TickerSynthesis,
+)
+from langchain_core.runnables import RunnableLambda
 from pydantic import ValidationError
 
 NOW = datetime.now(timezone.utc)
@@ -108,3 +115,57 @@ def test_model_schemas_have_no_target_price():
         "recommendation": "buy", "confidence_score": 70, "target_price": 5000, "what_changed_and_why": "x",
     })
     assert not hasattr(delta, "target_price")
+
+
+# ── Discovery grading ───────────────────────────────────────────────────────
+
+
+def _discovery_state(monkeypatch, news: dict[str, list[EvidenceItem]], reasoning: dict[str, str]):
+    graded: list[str] = []
+
+    async def fake_search(query, max_results=5, **_):
+        return news.get(query.split()[0], [])
+
+    async def fake_grade(prompt_value):
+        ticker = prompt_value.to_string().split("Ticker: ")[1].split()[0]
+        graded.append(ticker)
+        return CandidateGrading(score=9, reasoning=reasoning[ticker])
+
+    monkeypatch.setattr(discovery, "search_tavily", fake_search)
+    monkeypatch.setattr(discovery, "structured_for_role", lambda *a, **k: RunnableLambda(fake_grade))
+    monkeypatch.setattr(discovery, "get_run_logger", lambda _: MagicMock())
+    monkeypatch.setattr(discovery, "_run_local_screener", lambda _: [
+        {"ticker": t, "vector": "screener", "reason": "Screener: 1-day move of 5.00%", "metric": 0.05}
+        for t in ("NOEV.NS", "CITED.NS", "MADEUP.NS", "BARE.NS")
+    ])
+    monkeypatch.setattr(discovery, "_extract_spillover", AsyncMock(return_value=[]))
+    return graded
+
+
+def test_discovery_grades_only_candidates_with_fetched_evidence(monkeypatch):
+    news = {
+        "CITED": [_news("news_cited1", "Order win")],
+        "MADEUP": [_news("news_madeup1", "Results")],
+        "BARE": [_news("news_bare1", "Results")],
+    }
+    reasoning = {
+        "CITED.NS": "Large order win [news_cited1].",
+        "MADEUP.NS": "Strong results [news_not_fetched].",
+        "BARE.NS": "Strong results, I recall.",
+    }
+    graded = _discovery_state(monkeypatch, news, reasoning)
+
+    out = asyncio.run(discovery.discover_screen({"run_id": "run_test", "tickers": [], "async_execution": False}))
+
+    # No news: never sent to the model. Uncited or mis-cited grades: discarded.
+    assert "NOEV.NS" not in graded
+    assert out["discovered_tickers"] == ["CITED.NS"]
+
+
+def test_screener_move_alone_is_not_enough_to_grade(monkeypatch):
+    graded = _discovery_state(monkeypatch, {}, {"NOEV.NS": "Moved [comp_NOEV.NS_move_1d]."})
+
+    out = asyncio.run(discovery.discover_screen({"run_id": "run_test", "tickers": [], "async_execution": False}))
+
+    assert graded == []
+    assert out["discovered_tickers"] == []

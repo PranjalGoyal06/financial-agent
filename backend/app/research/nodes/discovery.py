@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -9,11 +10,14 @@ from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
 from app import prompts
+from app.evidence.lib import validate_citations
+from app.evidence.schemas import EvidenceItem, EvidencePack
 from app.instruments.identity import to_symbol
 from app.llm.provider import structured_for_role
 from app.research.logger import get_run_logger
 from app.research.state import ResearchState
 from app.research.utils import run_concurrently
+from app.search.client import search as search_tavily
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +42,7 @@ class SpilloverExtraction(BaseModel):
 class CandidateGrading(BaseModel):
     """Grading for a discovered candidate."""
     score: int = Field(ge=1, le=10, description="Idiosyncratic catalyst score (1-10)")
-    reasoning: str = Field(description="Why this ticker is interesting right now based on the news.")
+    reasoning: str = Field(description="Why this ticker is interesting right now, citing evidence [id]s.")
 
 
 def _run_local_screener(exclude_tickers: set[str]) -> list[dict[str, Any]]:
@@ -148,34 +152,73 @@ async def _extract_spillover(state: ResearchState, exclude_tickers: set[str]) ->
         return []
 
 
+async def _candidate_evidence(candidate: dict) -> EvidencePack:
+    """Fetched news for one candidate, plus the screener move when that is why it surfaced."""
+    ticker = candidate["ticker"]
+    now = datetime.now(timezone.utc)
+    items = list(await search_tavily(f"{ticker.split('.')[0]} share news India", max_results=3))
+    if candidate.get("vector") == "screener":
+        items.append(EvidenceItem(
+            id=f"comp_{ticker}_move_1d",
+            type="computed_metric",
+            source="internal_computation",
+            fetched_at=now,
+            freshness="same_day",
+            summary=candidate["reason"],
+        ))
+    return EvidencePack(pack_id=f"discovery_{ticker}", target=ticker, items=items, created_at=now)
+
+
+def _has_news(pack: EvidencePack) -> bool:
+    return any(item.type == "news" for item in pack.items)
+
+
 async def _grade_candidate(candidate: dict, model_callable, run_logger) -> dict | None:
-    """Grades a single candidate based on recent news (mocked for MVP without Tavily here)."""
-    prompt = ChatPromptTemplate.from_messages([
-        ("system", prompts.load("research/discovery_grading_system")),
-        ("user", "Ticker: {ticker}\nReason for discovery: {reason}")
-    ])
-    
-    chain = prompt | model_callable
-    
-    try:
-        result: CandidateGrading = await chain.ainvoke({
-            "ticker": candidate["ticker"],
-            "reason": candidate["reason"]
-        })
-        
-        graded = {
-            **candidate,
-            "score": result.score,
-            "reasoning": result.reasoning
-        }
-        run_logger.log_debug("discover_screen", f"Graded candidate {candidate['ticker']}: score={result.score}", {"candidate": graded})
-        return graded
-    except Exception as e:
-        logger.warning(f"Candidate grading failed for {candidate['ticker']}: {e}")
-        run_logger.log_debug("discover_screen", f"Candidate grading failed for {candidate['ticker']}: {e}")
+    """Grade one candidate against its own fetched evidence, or leave it ungraded.
+
+    A candidate with no fetched news is not graded: a score from the model's
+    recall is not evidence. A grade whose reasoning cites nothing, or cites ids
+    that are not in the candidate's pack, is discarded the same way.
+    """
+    ticker = candidate["ticker"]
+    pack = await _candidate_evidence(candidate)
+    if not _has_news(pack):
+        run_logger.log_debug("discover_screen", f"Ungraded {ticker}: no fetched evidence", {"candidate": candidate})
         return None
 
+    prompt = ChatPromptTemplate.from_messages([
+        ("system", prompts.load("research/discovery_grading_system")),
+        ("user", "Ticker: {ticker}\nReason for discovery: {reason}\n\nEvidence:\n{evidence}")
+    ])
+    chain = prompt | model_callable
 
+    try:
+        result: CandidateGrading = await chain.ainvoke({
+            "ticker": ticker,
+            "reason": candidate["reason"],
+            "evidence": "\n".join(f"[{item.id}] {item.summary}" for item in pack.items),
+        })
+    except Exception as e:
+        logger.warning(f"Candidate grading failed for {ticker}: {e}")
+        run_logger.log_debug("discover_screen", f"Candidate grading failed for {ticker}: {e}")
+        return None
+
+    check = validate_citations(result.reasoning, pack)
+    if not check.is_valid or not check.valid_citations:
+        run_logger.log_debug(
+            "discover_screen", f"Ungraded {ticker}: grade not supported by its evidence",
+            {"candidate": candidate, "invalid": check.invalid_citations},
+        )
+        return None
+
+    graded = {
+        **candidate,
+        "score": result.score,
+        "reasoning": result.reasoning,
+        "evidence_ids": check.valid_citations,
+    }
+    run_logger.log_debug("discover_screen", f"Graded candidate {ticker}: score={result.score}", {"candidate": graded})
+    return graded
 
 
 async def discover_screen(state: ResearchState) -> dict:
@@ -219,7 +262,7 @@ async def discover_screen(state: ResearchState) -> dict:
     logger.info(f"Discover Screen: Found {len(all_candidates)} raw candidates. Grading...")
     run_logger.log_debug("discover_screen", f"Grading {len(all_candidates)} combined raw candidates", {"all_candidates": all_candidates})
     
-    # 2. Grade candidates (using local LLM)
+    # 2. Grade candidates against fetched evidence; the rest stay ungraded
     grade_model = structured_for_role(CandidateGrading, "research_analysis", temperature=0.2)
     grade_tasks = [_grade_candidate(c, grade_model, run_logger) for c in all_candidates]
     graded_results = await run_concurrently(grade_tasks, execute_async=state.get("async_execution", True))
@@ -230,12 +273,17 @@ async def discover_screen(state: ResearchState) -> dict:
     top_candidates = valid_results[:5]
     
     discovered_tickers = [c["ticker"] for c in top_candidates]
+    ungraded = [c["ticker"] for c, r in zip(all_candidates, graded_results) if r is None]
     run_logger.log_debug("discover_screen", f"Filtered top {len(top_candidates)} candidates with score >= 7", {
         "valid_results": valid_results,
         "top_candidates": top_candidates,
         "discovered_tickers": discovered_tickers
     })
-    run_logger.log_event("discover_screen", "node_complete", f"Promoted {len(discovered_tickers)} candidates", {"discovered_tickers": discovered_tickers, "top_candidates": top_candidates})
+    run_logger.log_event(
+        "discover_screen", "node_complete",
+        f"Promoted {len(discovered_tickers)} candidates; {len(ungraded)} ungraded for lack of evidence",
+        {"discovered_tickers": discovered_tickers, "top_candidates": top_candidates, "ungraded": ungraded},
+    )
     logger.info(f"Discover Screen: Promoted {len(discovered_tickers)} candidates: {discovered_tickers}")
     
     return {"discovered_tickers": discovered_tickers}
