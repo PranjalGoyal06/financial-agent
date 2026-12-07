@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.chat.agent import build_agent
 from app.chat.commands import CARD_NODES, match_command
+from app.chat.titles import autotitle
 from app.config import settings
 from app.llm.provider import default_model
 from app.models import ChatMessageModel, ChatSessionModel
@@ -172,7 +173,12 @@ async def stream_chat_events(
             assistant_content = command.intro + "\n\n"
             yield sse("token", {"token": assistant_content})
         else:
-            graph = build_agent(await build_portfolio_context(session), provider=request.llm_provider, model=request.llm_model)
+            graph = build_agent(
+                await build_portfolio_context(session),
+                provider=request.llm_provider,
+                model=request.llm_model,
+                lenses=request.lenses,
+            )
             graph_input = {"messages": messages}
 
         config = {"configurable": {"thread_id": thread_id, "llm_provider": provider, "llm_model": request.llm_model}}
@@ -237,7 +243,15 @@ async def stream_chat_events(
                 blocks_json=cards or None,
             )
         )
+        chat_session = await session.get(ChatSessionModel, thread_id)
+        if chat_session is not None:
+            chat_session.updated_at = datetime.now(timezone.utc)
         await session.commit()
+
+        if assistant_content.strip():
+            title = await autotitle(session, thread_id, request.message, assistant_content)
+            if title:
+                yield sse("session_title", {"thread_id": thread_id, "title": title})
     except Exception as exc:
         yield sse("error", {"message": f"Agent error: {exc}"})
 

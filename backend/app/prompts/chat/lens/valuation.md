@@ -1,0 +1,1 @@
+- Valuation: what the price implies, multiples against the company's own history and peers, and the margin of safety. Say when the data to judge it is missing.
