@@ -93,6 +93,39 @@
     ],
     "summary": "List Sessions",
     "operationId": "list_sessions_api_v1_chat_sessions_get",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Match against titles and message text.",
+       "title": "Q"
+      },
+      "description": "Match against titles and message text."
+     },
+     {
+      "name": "archived",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "description": "List archived sessions instead of active ones.",
+       "default": false,
+       "title": "Archived"
+      },
+      "description": "List archived sessions instead of active ones."
+     }
+    ],
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -100,6 +133,16 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/ChatSessionListResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
         }
        }
       }
@@ -2529,6 +2572,21 @@
       ],
       "title": "Llm Model",
       "description": "Model name override. Defaults to the server setting for the resolved provider."
+     },
+     "lenses": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "fundamentals",
+        "technicals",
+        "valuation",
+        "risk",
+        "news"
+       ]
+      },
+      "type": "array",
+      "title": "Lenses",
+      "description": "Analysis lenses the user picked; each adds a short focus instruction to the chat agent."
      }
     },
     "type": "object",
@@ -2563,6 +2621,26 @@
       "type": "string",
       "title": "Title"
      },
+     "title_source": {
+      "type": "string",
+      "enum": [
+       "default",
+       "auto",
+       "user"
+      ],
+      "title": "Title Source",
+      "default": "default"
+     },
+     "pinned": {
+      "type": "boolean",
+      "title": "Pinned",
+      "default": false
+     },
+     "archived": {
+      "type": "boolean",
+      "title": "Archived",
+      "default": false
+     },
      "created_at": {
       "type": "string",
       "title": "Created At"
@@ -2591,15 +2669,44 @@
    "ChatSessionUpdateRequest": {
     "properties": {
      "title": {
-      "type": "string",
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Title"
+     },
+     "pinned": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pinned"
+     },
+     "archived": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Archived"
      }
     },
     "type": "object",
-    "required": [
-     "title"
-    ],
-    "title": "ChatSessionUpdateRequest"
+    "title": "ChatSessionUpdateRequest",
+    "description": "Partial update: only the fields sent are changed."
    },
    "ClimateData": {
     "properties": {
