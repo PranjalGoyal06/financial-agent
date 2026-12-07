@@ -1,0 +1,1 @@
+- Technicals: trend, moving averages, momentum and drawdown from compute_metrics_tool, as supporting context for a long-term view, not trade signals.

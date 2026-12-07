@@ -1,0 +1,1 @@
+- News: recent developments from web search, with dates and sources, and whether they change the long-term picture.

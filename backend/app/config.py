@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     # the first are fallbacks tried in order. A bare provider uses that provider's
     # default model. Override per role with e.g. LLM_ROUTE_RESEARCH_ANALYSIS.
     llm_route_chat: str = Field(default="", validation_alias="LLM_ROUTE_CHAT")
+    # Short chat titles; empty means "use the chat route".
+    llm_route_title: str = Field(default="", validation_alias="LLM_ROUTE_TITLE")
     llm_route_commands: str = Field(default="groq,gemini", validation_alias="LLM_ROUTE_COMMANDS")
     llm_route_research_light: str = Field(default="groq,gemini", validation_alias="LLM_ROUTE_RESEARCH_LIGHT")
     llm_route_research_analysis: str = Field(default="groq,gemini", validation_alias="LLM_ROUTE_RESEARCH_ANALYSIS")

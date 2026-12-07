@@ -1,8 +1,9 @@
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
+from sqlalchemy import or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
@@ -34,48 +35,66 @@ async def chat(
     )
 
 
+def _session_response(s: ChatSessionModel, messages: list[ChatMessageResponse] | None = None) -> ChatSessionResponse:
+    return ChatSessionResponse(
+        id=s.id,
+        title=s.title,
+        title_source=s.title_source,
+        pinned=s.pinned,
+        archived=s.archived,
+        created_at=s.created_at.isoformat(),
+        updated_at=s.updated_at.isoformat(),
+        messages=messages or [],
+    )
+
+
+def _escape_like(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 @router.get("/sessions", response_model=ChatSessionListResponse)
-async def list_sessions(session: AsyncSession = Depends(get_session)):
-    stmt = (
-        select(ChatSessionModel)
-        .where(ChatSessionModel.user_id == settings.default_user_id)
-        .order_by(ChatSessionModel.created_at.desc())
+async def list_sessions(
+    q: str | None = Query(default=None, max_length=200, description="Match against titles and message text."),
+    archived: bool = Query(default=False, description="List archived sessions instead of active ones."),
+    session: AsyncSession = Depends(get_session),
+):
+    stmt = select(ChatSessionModel).where(
+        ChatSessionModel.user_id == settings.default_user_id,
+        ChatSessionModel.archived.is_(archived),
     )
+    if q and q.strip():
+        pattern = f"%{_escape_like(q.strip())}%"
+        in_messages = (
+            select(ChatMessageModel.id)
+            .where(
+                ChatMessageModel.session_id == ChatSessionModel.id,
+                ChatMessageModel.role.in_(("user", "assistant")),
+                ChatMessageModel.content.ilike(pattern, escape="\\"),
+            )
+            .exists()
+        )
+        stmt = stmt.where(or_(ChatSessionModel.title.ilike(pattern, escape="\\"), in_messages))
+    stmt = stmt.order_by(ChatSessionModel.pinned.desc(), ChatSessionModel.updated_at.desc())
     result = await session.execute(stmt)
-    sessions = result.scalars().all()
-    
-    return ChatSessionListResponse(
-        sessions=[
-            ChatSessionResponse(
-                id=s.id,
-                title=s.title,
-                created_at=s.created_at.isoformat(),
-                updated_at=s.updated_at.isoformat(),
-                messages=[]
-            ) for s in sessions
-        ]
-    )
+    return ChatSessionListResponse(sessions=[_session_response(s) for s in result.scalars().all()])
 
 
 @router.post("/sessions", response_model=ChatSessionResponse)
 async def create_session(session: AsyncSession = Depends(get_session)):
+    now = datetime.now(timezone.utc)
     new_session = ChatSessionModel(
         id=str(uuid.uuid4()),
         user_id=settings.default_user_id,
         title="New Chat",
-        created_at=datetime.now(timezone.utc),
-        updated_at=datetime.now(timezone.utc)
+        title_source="default",
+        pinned=False,
+        archived=False,
+        created_at=now,
+        updated_at=now,
     )
     session.add(new_session)
     await session.commit()
-    
-    return ChatSessionResponse(
-        id=new_session.id,
-        title=new_session.title,
-        created_at=new_session.created_at.isoformat(),
-        updated_at=new_session.updated_at.isoformat(),
-        messages=[]
-    )
+    return _session_response(new_session)
 
 
 @router.get("/sessions/{session_id}", response_model=ChatSessionResponse)
@@ -98,12 +117,9 @@ async def get_session_detail(session_id: str, session: AsyncSession = Depends(ge
     msg_result = await session.execute(msg_stmt)
     messages = msg_result.scalars().all()
     
-    return ChatSessionResponse(
-        id=chat_session.id,
-        title=chat_session.title,
-        created_at=chat_session.created_at.isoformat(),
-        updated_at=chat_session.updated_at.isoformat(),
-        messages=[
+    return _session_response(
+        chat_session,
+        [
             ChatMessageResponse(
                 id=m.id,
                 role=m.role,
@@ -115,7 +131,7 @@ async def get_session_detail(session_id: str, session: AsyncSession = Depends(ge
                 tool_name=m.tool_name,
                 created_at=m.created_at.isoformat()
             ) for m in messages
-        ]
+        ],
     )
 
 
@@ -135,17 +151,18 @@ async def update_session(
     if not chat_session:
         raise HTTPException(status_code=404, detail="Session not found")
         
-    chat_session.title = update_data.title
-    chat_session.updated_at = datetime.now(timezone.utc)
+    # Pinning and archiving leave updated_at alone so a session keeps its place by date.
+    if update_data.title is not None:
+        chat_session.title = update_data.title.strip()
+        chat_session.title_source = "user"
+    if update_data.pinned is not None:
+        chat_session.pinned = update_data.pinned
+    if update_data.archived is not None:
+        chat_session.archived = update_data.archived
+        if update_data.archived:
+            chat_session.pinned = False
     await session.commit()
-    
-    return ChatSessionResponse(
-        id=chat_session.id,
-        title=chat_session.title,
-        created_at=chat_session.created_at.isoformat(),
-        updated_at=chat_session.updated_at.isoformat(),
-        messages=[]
-    )
+    return _session_response(chat_session)
 
 
 @router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)

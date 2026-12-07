@@ -24,7 +24,10 @@ from pydantic import BaseModel
 from app.config import settings
 
 T = TypeVar("T", bound=BaseModel)
-Role = Literal["chat", "commands", "research_light", "research_analysis", "research_cio"]
+Role = Literal["chat", "title", "commands", "research_light", "research_analysis", "research_cio"]
+
+# Roles with no route of their own borrow another role's route before the global default.
+_ROLE_FALLBACK: dict[str, str] = {"title": "chat"}
 
 logger = logging.getLogger(__name__)
 
@@ -152,7 +155,10 @@ def parse_route(route: str) -> list[ModelSpec]:
 
 
 def route_for(role: Role) -> list[ModelSpec]:
-    route = getattr(settings, f"llm_route_{role}", "") or settings.llm_provider
+    route = getattr(settings, f"llm_route_{role}", "")
+    if not route and role in _ROLE_FALLBACK:
+        route = getattr(settings, f"llm_route_{_ROLE_FALLBACK[role]}", "")
+    route = route or settings.llm_provider
     return parse_route(route)
 
 

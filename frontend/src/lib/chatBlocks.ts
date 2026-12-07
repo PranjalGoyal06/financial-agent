@@ -83,6 +83,7 @@ export type ChatStreamEvent =
     }
   | { event: "card_render"; data: CardEnvelope }
   | { event: "error"; data: { message: string } }
+  | { event: "session_title"; data: { thread_id: string; title: string } }
   | { event: "final"; data: { model?: string } };
 
 /** Fold one chat stream event into the draft blocks. Errors are surfaced by the caller. */

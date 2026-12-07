@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+from collections.abc import Sequence
 from typing import Any
 
 from langchain_core.messages import AnyMessage, SystemMessage
@@ -42,8 +43,22 @@ class SequentialToolNode(ToolNode):
             return await super()._arun_one(*args, **kwargs)
 
 
-def _prompt(portfolio_context: str):
-    system = SystemMessage(content=prompts.render("chat/system", portfolio_context=portfolio_context))
+def lens_instructions(lenses: Sequence[str]) -> str:
+    """The prompt section for the lenses the user picked, or "" for none."""
+    picked = list(dict.fromkeys(lenses))
+    if not picked:
+        return ""
+    return prompts.render("chat/lenses", lenses="\n".join(prompts.load(f"chat/lens/{lens}") for lens in picked))
+
+
+def system_prompt(portfolio_context: str, lenses: Sequence[str] = ()) -> str:
+    text = prompts.render("chat/system", portfolio_context=portfolio_context)
+    extra = lens_instructions(lenses)
+    return f"{text}\n\n{extra}" if extra else text
+
+
+def _prompt(portfolio_context: str, lenses: Sequence[str] = ()):
+    system = SystemMessage(content=system_prompt(portfolio_context, lenses))
 
     def build(state: dict) -> list[AnyMessage]:
         trimmed = trim_messages(
@@ -59,7 +74,12 @@ def _prompt(portfolio_context: str):
     return build
 
 
-def build_agent(portfolio_context: str, provider: str | None = None, model: str | None = None) -> Any:
+def build_agent(
+    portfolio_context: str,
+    provider: str | None = None,
+    model: str | None = None,
+    lenses: Sequence[str] = (),
+) -> Any:
     """Compile the ReAct agent for one request.
 
     Built per request so the system prompt carries the current portfolio. The
@@ -70,6 +90,6 @@ def build_agent(portfolio_context: str, provider: str | None = None, model: str 
     return create_react_agent(
         llm,
         tools=SequentialToolNode(AGENT_TOOLS),
-        prompt=_prompt(portfolio_context),
+        prompt=_prompt(portfolio_context, lenses),
         version="v1",
     )

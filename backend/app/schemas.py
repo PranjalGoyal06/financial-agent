@@ -1,8 +1,11 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
+
+Lens = Literal["fundamentals", "technicals", "valuation", "risk", "news"]
+TitleSource = Literal["default", "auto", "user"]
 
 
 class ChatRequest(BaseModel):
@@ -16,6 +19,10 @@ class ChatRequest(BaseModel):
     llm_model: str | None = Field(
         default=None,
         description="Model name override. Defaults to the server setting for the resolved provider.",
+    )
+    lenses: list[Lens] = Field(
+        default_factory=list,
+        description="Analysis lenses the user picked; each adds a short focus instruction to the chat agent.",
     )
 
 
@@ -47,11 +54,19 @@ class ChatMessageResponse(BaseModel):
 
 
 class ChatSessionUpdateRequest(BaseModel):
-    title: str
+    """Partial update: only the fields sent are changed."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    pinned: bool | None = None
+    archived: bool | None = None
+
 
 class ChatSessionResponse(BaseModel):
     id: str
     title: str
+    title_source: TitleSource = "default"
+    pinned: bool = False
+    archived: bool = False
     created_at: str
     updated_at: str
     messages: list[ChatMessageResponse] = Field(default_factory=list)

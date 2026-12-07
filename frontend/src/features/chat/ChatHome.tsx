@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { useCreateSession } from "../../api/queries";
 import { Composer } from "./Composer";
+import type { Lens } from "./commands";
 import type { Mention } from "./mentions";
 
 /** Start screen: the first message creates a session and is sent from the session page. */
@@ -12,10 +13,10 @@ export default function ChatHome() {
   const create = useCreateSession();
   const prefill = (location.state as { prefill?: string } | null)?.prefill ?? "";
 
-  function start(message: string, mentions: Mention[]) {
+  function start(message: string, mentions: Mention[], lenses: Lens[]) {
     create.mutate(undefined, {
       onSuccess: (session) =>
-        navigate(`/chat/${session.id}`, { state: { initialMessage: message, mentions } }),
+        navigate(`/chat/${session.id}`, { state: { initialMessage: message, mentions, lenses } }),
     });
   }
 

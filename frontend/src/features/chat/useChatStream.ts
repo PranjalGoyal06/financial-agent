@@ -11,6 +11,8 @@ import {
 } from "../../lib/chatBlocks";
 import { useModelChoice, validChoice } from "../../lib/modelChoice";
 import { useSse } from "../../lib/useSse";
+import type { ChatSession } from "../../api/types";
+import type { Lens } from "./commands";
 import type { Mention } from "./mentions";
 
 let localId = 0;
@@ -30,7 +32,7 @@ export function useChatStream(sessionId: string | undefined) {
   const [choice] = useModelChoice();
 
   const send = useCallback(
-    async (message: string, mentions: Mention[] = []) => {
+    async (message: string, mentions: Mention[] = [], lenses: Lens[] = []) => {
       if (!sessionId) return;
       setPending((p) => [...p, { id: nextId(), role: "user", text: message }]);
       setDraft([]);
@@ -49,6 +51,7 @@ export function useChatStream(sessionId: string | undefined) {
               message,
               thread_id: sessionId,
               mentions,
+              lenses,
               llm_provider: model?.provider ?? null,
               llm_model: model?.model ?? null,
             }),
@@ -57,6 +60,13 @@ export function useChatStream(sessionId: string | undefined) {
             if (msg.event === "error") {
               failure = (msg.data as { message?: string })?.message ?? "The reply failed.";
               return true;
+            }
+            if (msg.event === "session_title") {
+              // The first reply titled the session: show it in the sidebar right away.
+              const { title } = msg.data as { title: string };
+              qc.setQueryData<ChatSession>(keys.session(sessionId), (old) => (old ? { ...old, title } : old));
+              void qc.invalidateQueries({ queryKey: keys.sessions });
+              return;
             }
             blocks = applyChatEvent(blocks, msg as ChatStreamEvent);
             setDraft(blocks);

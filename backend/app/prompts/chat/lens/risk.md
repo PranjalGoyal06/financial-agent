@@ -1,0 +1,1 @@
+- Risk: downside first. Volatility, maximum drawdown, concentration in the user's portfolio, and what would have to go wrong for a permanent loss.

@@ -911,6 +911,11 @@ export interface components {
              * @description Model name override. Defaults to the server setting for the resolved provider.
              */
             llm_model?: string | null;
+            /**
+             * Lenses
+             * @description Analysis lenses the user picked; each adds a short focus instruction to the chat agent.
+             */
+            lenses?: ("fundamentals" | "technicals" | "valuation" | "risk" | "news")[];
         };
         /** ChatSessionListResponse */
         ChatSessionListResponse: {
@@ -923,6 +928,22 @@ export interface components {
             id: string;
             /** Title */
             title: string;
+            /**
+             * Title Source
+             * @default default
+             * @enum {string}
+             */
+            title_source?: "default" | "auto" | "user";
+            /**
+             * Pinned
+             * @default false
+             */
+            pinned?: boolean;
+            /**
+             * Archived
+             * @default false
+             */
+            archived?: boolean;
             /** Created At */
             created_at: string;
             /** Updated At */
@@ -930,10 +951,17 @@ export interface components {
             /** Messages */
             messages?: components["schemas"]["ChatMessageResponse"][];
         };
-        /** ChatSessionUpdateRequest */
+        /**
+         * ChatSessionUpdateRequest
+         * @description Partial update: only the fields sent are changed.
+         */
         ChatSessionUpdateRequest: {
             /** Title */
-            title: string;
+            title?: string | null;
+            /** Pinned */
+            pinned?: boolean | null;
+            /** Archived */
+            archived?: boolean | null;
         };
         /** ClimateData */
         ClimateData: {
@@ -1607,7 +1635,12 @@ export interface operations {
     };
     list_sessions_api_v1_chat_sessions_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Match against titles and message text. */
+                q?: string | null;
+                /** @description List archived sessions instead of active ones. */
+                archived?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1621,6 +1654,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatSessionListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

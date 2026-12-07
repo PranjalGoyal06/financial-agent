@@ -66,6 +66,16 @@ async def _clean_database(user_id: str) -> None:
             await session.execute(delete(MarketSnapshotModel))
 
 @pytest.fixture(autouse=True)
+def _no_live_title_calls(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Chat turns title new sessions with an LLM; tests get the offline fallback unless they stub it."""
+
+    def _offline(*args, **kwargs):
+        raise ValueError("LLM calls are disabled in tests.")
+
+    monkeypatch.setattr("app.chat.titles.model_for_role", _offline)
+
+
+@pytest.fixture(autouse=True)
 def _fresh_market_data() -> Generator[None, None, None]:
     """Each test gets an empty in-process market data cache."""
     set_market_data(None)

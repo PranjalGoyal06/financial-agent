@@ -1,0 +1,1 @@
+- Fundamentals: business quality, revenue and earnings growth, margins, return on capital, balance-sheet strength and cash flow.

@@ -5,6 +5,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useChatSession } from "../../api/queries";
 import { QueryState } from "../../components/QueryState";
 import { messagesFromHistory } from "../../lib/chatBlocks";
+import type { Lens } from "./commands";
 import { Composer } from "./Composer";
 import type { Mention } from "./mentions";
 import { AssistantBlocks, MessageView } from "./MessageList";
@@ -24,11 +25,11 @@ export default function ChatPage() {
 
   // A message typed on the start screen is sent once the session page is up.
   useEffect(() => {
-    const state = location.state as { initialMessage?: string; mentions?: Mention[] } | null;
+    const state = location.state as { initialMessage?: string; mentions?: Mention[]; lenses?: Lens[] } | null;
     if (!sessionId || !state?.initialMessage || autoSent.current === sessionId || !session.data) return;
     autoSent.current = sessionId;
     navigate(location.pathname, { replace: true, state: null });
-    void send(state.initialMessage, state.mentions ?? []);
+    void send(state.initialMessage, state.mentions ?? [], state.lenses ?? []);
   }, [sessionId, location, navigate, send, session.data]);
 
   const history = useMemo(() => messagesFromHistory(session.data?.messages ?? []), [session.data]);
@@ -72,7 +73,7 @@ export default function ChatPage() {
       </ScrollArea>
       <Container size="md" w="100%" pb="md" pt="xs">
         <Composer
-          onSubmit={(msg, mentions) => void send(msg, mentions)}
+          onSubmit={(msg, mentions, lenses) => void send(msg, mentions, lenses)}
           onStop={stop}
           streaming={streaming}
           busy={streaming}

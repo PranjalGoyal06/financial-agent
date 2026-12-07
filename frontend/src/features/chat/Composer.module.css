@@ -1,0 +1,68 @@
+.editor {
+  padding: 4px;
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.55;
+}
+
+.editor :global(.ProseMirror) {
+  outline: none;
+  min-height: 24px;
+  max-height: 220px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.editor :global(.ProseMirror p) {
+  margin: 0;
+}
+
+.editor :global(.ProseMirror p.is-editor-empty:first-child::before) {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--mantine-color-placeholder);
+}
+
+/* Commands, tickers and @ mentions are atomic pills. */
+.token {
+  display: inline-block;
+  padding: 0 6px;
+  margin: 0 1px;
+  border-radius: var(--mantine-radius-sm);
+  font-weight: 600;
+  font-size: 0.95em;
+  line-height: 1.45;
+  white-space: nowrap;
+  background: var(--mantine-color-grape-light);
+  color: var(--mantine-color-grape-light-color);
+}
+
+.token[data-kind="command"] {
+  background: var(--mantine-color-indigo-light);
+  color: var(--mantine-color-indigo-light-color);
+}
+
+.token[data-kind="ticker"] {
+  background: var(--mantine-color-teal-light);
+  color: var(--mantine-color-teal-light-color);
+}
+
+.menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  padding: 4px;
+}
+
+.option {
+  border-radius: var(--mantine-radius-sm);
+  cursor: pointer;
+}
+
+.option[aria-selected="true"] {
+  background: var(--mantine-color-default-hover);
+}

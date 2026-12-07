@@ -1,3 +1,9 @@
+### [2026-12-07] — Chat v2: conversation management and token composer
+- Backend: `chat_sessions` gains `title_source`, `pinned`, `archived` (migration `d7a3c2b10006`); session list takes `q` and `archived`; PATCH is partial. `chat/titles.py` titles a session after its first reply on the new `title` role (falls back to the first words; never over a user title) and streams `session_title`.
+- Chat requests accept `lenses`; `chat/agent.py` appends a short lens section from `prompts/chat/lenses.md` + `prompts/chat/lens/*.md`. No new tools.
+- Frontend: TipTap composer with atomic `/`, `$`, `@` tokens serialized to the same message string the backend parses, lens chips, `/research` (watchlist or portfolio via the research trigger API), and a placeholder naming the largest holding. Sidebar has search, date groups, pin, archive and Cmd/Ctrl+K / Cmd/Ctrl+Shift+O.
+- `/research` cannot scope a run to tickers: the trigger API takes one watchlist.
+
 ### [2026-12-07] — Typed responses for the dict endpoints; docs reset
 - Portfolio, watchlist, artifacts and research endpoints declare Pydantic response models (`portfolio/schemas.py`, `watchlist/schemas.py`, `artifacts/schemas.py`, `research/api_schemas.py`); the JSON they send is unchanged. `test_api_shapes.py` pins the schemas and shapes.
 - Frontend uses the regenerated `schema.d.ts` for these endpoints; `callAs` and the hand-written response interfaces are gone, and `api/types.ts` keeps only aliases and the research SSE event shape.
