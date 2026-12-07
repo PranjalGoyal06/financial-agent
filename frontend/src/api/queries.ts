@@ -34,8 +34,17 @@ export const useHealth = () =>
 export const useModels = () =>
   useQuery({ queryKey: keys.models, queryFn: () => call(api.GET("/api/v1/models")), staleTime: 5 * 60_000 });
 
-export const useChatSessions = () =>
-  useQuery({ queryKey: keys.sessions, queryFn: () => call(api.GET("/api/v1/chat/sessions")) });
+export const useChatSessions = (filters: { q?: string; archived?: boolean } = {}) =>
+  useQuery({
+    queryKey: [...keys.sessions, "list", filters.q ?? "", !!filters.archived] as const,
+    queryFn: () =>
+      call(
+        api.GET("/api/v1/chat/sessions", {
+          params: { query: { q: filters.q || undefined, archived: filters.archived || undefined } },
+        }),
+      ),
+    placeholderData: (previous) => previous,
+  });
 
 export const useChatSession = (id: string | undefined) =>
   useQuery({
@@ -135,14 +144,15 @@ export function useCreateSession() {
   });
 }
 
-export function useRenameSession() {
+/** Rename, pin or archive a session; only the fields given change. */
+export function useUpdateSession() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, title }: { id: string; title: string }) =>
+    mutationFn: ({ id, ...patch }: { id: string; title?: string; pinned?: boolean; archived?: boolean }) =>
       call(
         api.PATCH("/api/v1/chat/sessions/{session_id}", {
           params: { path: { session_id: id } },
-          body: { title },
+          body: patch,
         }),
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.sessions }),
