@@ -252,7 +252,7 @@ tickers and sectors) is managed dynamically by checking the `async_execution` st
 | ------------------------ | ------------------- | --------------------------------------------------------------------------------------------- |
 | **plan_macro_sector**    | `planner.py`        | Resolves user's watchlist → initial sectors. Caches instrument metadata. |
 | **collect_macro_sector** | `collection.py`     | Gathers Tavily macro/sector news using LLM-generated search queries. |
-| **discover_screen**      | `discovery.py`      | Identifies off-watchlist candidates via Nifty 500 price screening and LLM macro/sector spillover extraction. Grades candidates. |
+| **discover_screen**      | `discovery.py`      | Identifies off-watchlist candidates via Nifty 500 price screening and LLM macro/sector spillover extraction. Grades each candidate only against its own fetched news (cited ids); candidates with no evidence stay ungraded. |
 | **plan_tickers**         | `planner.py`        | Merges watchlisted tickers + discovered tickers into a final ticker list and maps sectors. |
 | **collect_tickers_round1** | `collection.py`   | Parallel evidence gathering via Tavily, Chroma DB, yfinance, quant metrics, and TA indicators. |
 | **evidence_triage**      | `triage.py`         | Enforces `compute_evidence_sufficiency_score()` as a hard gate. Generates targeted follow-up queries using local LLMs. |
@@ -261,8 +261,8 @@ tickers and sectors) is managed dynamically by checking the `async_execution` st
 | **sector_synthesis**     | `synthesis.py`      | Parallel LLM calls per sector → `SectorSynthesis`. Citation validation. |
 | **ticker_synthesis**     | `synthesis.py`      | 5-step pipeline: Draft (bear-first) → Critique (red-team) → Revise → Frontier Judgment (CIO override with Ollama Cloud fallback) → Return `TickerSynthesis`. |
 | **reconcile_with_prior** | `reconciliation.py` | Queries Chroma for most recent prior ticker artifact. LLM generates a short drift report (e.g., flipped recommendations) stored in state. |
-| **portfolio_synthesis**  | `synthesis.py`      | CIO-persona LLM → `PortfolioSynthesis`. Computes rolling correlation across tickers on the fly. Ingests drift reports. |
-| **persist**              | `persist.py`        | Writes all artifacts to PostgreSQL and indexes markdown in ChromaDB. |
+| **portfolio_synthesis**  | `synthesis.py`      | CIO-persona LLM → `PortfolioSynthesis`. Computes rolling correlation across tickers on the fly. Drift reports are prompt context only, never evidence items. |
+| **persist**              | `persist.py`        | Writes all artifacts to PostgreSQL and indexes markdown in ChromaDB. Ticker reports open with bear case, kill-the-company risk and risks; the same fields are stored as `metadata_json.thesis`. |
 | **logger**               | `logger.py`         | System-level logging: Tier-1 orchestration events securely committed to PostgreSQL via a global worker queue. Tier-2 granular payload logging (JSONL) buffered and written to local disk. |
 
 ### 5.4 REST API Endpoints ([router.py](file:///Users/pranjal/Projects/financial-agent/dev/backend/app/research/router.py))
@@ -495,7 +495,7 @@ POST /api/research/trigger → async background task
   → macro_synthesis: LLM → MacroSynthesis (outlook + drivers + citations)
   → sector_synthesis: parallel LLM per sector → SectorSynthesis
   → ticker_synthesis: parallel LLM per ticker → TickerSynthesis
-      (recommendation, confidence, target price, bear case, kill-the-company risk)
+      (recommendation, confidence, bear case, kill-the-company risk; no target price)
   → portfolio_synthesis: CIO LLM → PortfolioSynthesis (allocations, risk aggregates)
   → persist: dual-write to PostgreSQL + ChromaDB
 ```

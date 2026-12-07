@@ -162,6 +162,7 @@ async def save_research_artifact(
     evidence_pack_json: str,
     recommendation: str | None = None,
     confidence_score: int | None = None,
+    thesis: dict[str, Any] | None = None,
 ) -> Artifact:
     """Wrapper to save research-specific artifacts using the generalized schema."""
     from datetime import datetime, timezone
@@ -197,6 +198,8 @@ async def save_research_artifact(
         tags.append(f"recommendation:{recommendation}")
     if confidence_score is not None:
         metadata["confidence_score"] = confidence_score
+    if thesis is not None:
+        metadata["thesis"] = thesis
 
     ticker: str | None = None
     if artifact_type == "ticker" and target:

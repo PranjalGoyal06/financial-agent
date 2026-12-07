@@ -260,7 +260,6 @@ async def _run_ticker_synthesis(ticker: str, state: ResearchState) -> tuple[str,
         # Merge frontier changes into final output
         final_output.recommendation = cio_judgment.recommendation
         final_output.confidence_score = cio_judgment.confidence_score
-        final_output.target_price = cio_judgment.target_price
         # Add the frontier reasoning to the rationale
         final_output.rationale.insert(0, f"CIO Judgment: {cio_judgment.what_changed_and_why}")
         run_logger.log_event("ts_cio", "node_complete", f"CIO Judgment complete for {ticker}", target=ticker)
@@ -355,33 +354,12 @@ async def portfolio_synthesis_node(state: ResearchState) -> dict:
             )
         )
         
+    # Only fetched or computed items are evidence. Macro items keep their own ids
+    # and provenance; model-written text (drift reports) goes to the prompt as
+    # context and is never citable.
     macro_pack = state.get("macro_evidence")
-    if macro_pack and macro_pack.items:
-        macro_summaries = [it.summary for it in macro_pack.items[:2]]
-        items.append(
-            EvidenceItem(
-                id="macro_portfolio_context",
-                type="prior_artifact",
-                source="internal_computation",
-                fetched_at=fetched_at,
-                freshness="same_day",
-                summary=f"Top Macro context lines: {' | '.join(macro_summaries)}",
-            )
-        )
-        
-    # Inject drift reports into evidence if any exist
-    drift_reports = state.get("drift_reports", {})
-    if drift_reports:
-        items.append(
-            EvidenceItem(
-                id="reconciliation_drift_reports",
-                type="computed_metric",
-                source="reconciliation_node",
-                fetched_at=fetched_at,
-                freshness="same_day",
-                summary=json.dumps({"drift_reports": drift_reports}),
-            )
-        )
+    if macro_pack:
+        items.extend(macro_pack.items[:2])
 
     pack = EvidencePack(
         pack_id=f"{run_id}_portfolio",
@@ -397,6 +375,7 @@ async def portfolio_synthesis_node(state: ResearchState) -> dict:
         ticker_recs=ticker_recs,
         correlation_matrix=correlation_matrix,
         pack=pack,
+        drift_reports=state.get("drift_reports") or {},
     )
     model = structured_for_role(PortfolioSynthesis, "research_cio", temperature=0.1)
 
@@ -469,4 +448,4 @@ def _overview_cited_text(res: Any) -> str:
 
 
 def _ticker_cited_text(res: Any) -> str:
-    return " ".join([res.analysis_markdown, *res.rationale, *res.risk_factors, res.bear_case])
+    return " ".join([res.analysis_markdown, *res.rationale, *res.risk_factors, res.bear_case, res.kill_the_company])

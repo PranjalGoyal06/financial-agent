@@ -11,6 +11,9 @@ Individual Stock Recommendations:
 Correlation Matrix of Returns (computed over historical bars):
 {correlation_matrix}
 
+Changes since prior research (model-written notes; context only, not evidence, never cite them):
+{drift_reports}
+
 Portfolio Evidence Pack (Macro and general context):
 {formatted_evidence}
 
